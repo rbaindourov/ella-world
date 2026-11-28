@@ -358,5 +358,23 @@ To keep the local workstation (`darter`) cool and responsive, heavy `cargo` comp
   - Exports both a **Signed Family Release APK** (`https://robertscreations.com:4444/download/ella-world.apk` + `/api/ella-world/android/release` + Web QR install modal) and a **Google Play Store Android App Bundle (`ella-world.aab`)** for Closed Testing.
   - Highlighted fashion-spotlight extension documented in [`docs/dti_fashion_hangout_focus_extension.md`](dti_fashion_hangout_focus_extension.md).
 
+---
+
+## 17. Google Play Store Compliance, Self-Service Account Deletion & Publisher API v3 (`src/http_api.rs`, `src/world.rs`, `public/privacy.html`, `public/account-deletion.html`, `store_listing/`, `scripts/publish_google_play.mjs`)
+
+- **Public Port-443 & Port-4444 Policy Endpoints**:
+  - `GET /privacy`, `GET /privacy.html`, `GET /ella-world/privacy`, and `GET /ella-world/privacy.html` serve [`public/privacy.html`](../public/privacy.html) (`200 OK`, `text/html; charset=utf-8`), detailing invite-only parental governance, ephemeral `RECORD_AUDIO` Push-to-Talk voice streaming, TLS encryption, and zero third-party ad/analytics SDKs.
+  - `GET /account-deletion`, `GET /account-deletion.html`, `GET /ella-world/account-deletion`, and `GET /ella-world/account-deletion.html` serve [`public/account-deletion.html`](../public/account-deletion.html) with an accessible instant self-service deletion `<form>` (`JSON` `fetch` + non-JS `application/x-www-form-urlencoded` fallback).
+- **Self-Service Account & Data Purge (`POST /api/ella-world/account/delete-self`, `WorldEngine::purge_user_account_data`)**:
+  - Accepts either `{ token, password }` (in-app deletion from Godot 4 `MainApp.gd` or Web client) or `{ username, password, worldSlug }` (web deletion form), verifying passwords in constant time (`constant_time_str_eq`).
+  - Protects Playground `"host"` accounts (`400 Bad Request`) and accounts under active parental suspension / Debtor's Prison discipline (`403 Forbidden`) from unauthorized self-deletion or penalty evasion.
+  - Purges the account across all matching Playgrounds (`users_cfg.users`, `devices[].associated_users`, claimed `world_homes.json` plots & `co_builders`, `world_leaderboards.json`, and `platform_registry.json`), while immediately evicting live WebRTC SFU, Native `EWLD` UDP, and WebSocket sessions.
+- **Automated 3D Play Store Asset Pipeline (`godot_client/tests/capture_play_store_scenes.gd`, `scripts/generate_play_store_assets.py`, `scripts/remote_generate_store_assets.sh`)**:
+  - Renders 5 real in-engine Godot 4.3 3D scenes (`2560 × 1600` & `1024 × 1024`) on `water` (`robert@192.168.11.7`) via `xvfb-run` + OpenGL3 and composites all 10 Play Store PNGs (`icon-512x512.png`, `feature-graphic-1024x500.png`, 4 Phone `1920 × 1080` PNGs, 2 7-inch Tablet `1920 × 1200` PNGs, 2 10-inch Tablet `2560 × 1600` PNGs) + [`store_listing/metadata.json`](../store_listing/metadata.json).
+- **Official Google Play Android Publisher API v3 Uploader (`scripts/publish_google_play.mjs`) & Isolated Reviewer Sandbox (`play-review`)**:
+  - Zero-dependency Node.js RS256 Service Account JWT uploader supporting `--dry-run` (validating `.aab` ZIP central directory, `META-INF/*.RSA` release signature, `arm64-v8a/libella_native_net.so`, PNG `IHDR` dimensions, and character limits) and live transactional Play Store edits (`edits` -> `details` -> `listings` -> `images` -> `bundles` -> `tracks` -> `commit`).
+  - Full operational runbook documented in [`docs/google_play_launch_kit.md`](google_play_launch_kit.md).
+
+
 
 

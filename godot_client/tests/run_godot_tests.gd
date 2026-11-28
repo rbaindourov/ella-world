@@ -151,6 +151,8 @@ func _initialize() -> void:
 				]
 			})
 			_assert_true(wc.boss_shockwave_pool.size() >= 2 and wc.boss_shockwave_pool[0].visible and wc.boss_shockwave_pool[1].visible, "Multi-ring Obsidian Dragon shockwaves render from ArenaBossSnapshot.shockwaves")
+			_assert_true(main_inst.auth_privacy_btn != null and main_inst.auth_delete_account_btn != null, "MainApp auth screen exposes Privacy Policy and Account Deletion actions")
+			_assert_true(main_inst.self_delete_pw_edit != null and main_inst.self_delete_btn != null, "MainApp world menu exposes in-app Self-Service Account Deletion controls")
 		main_inst.queue_free()
 
 	# 6. Optional Live Ephemeral Server UDP Handshake & World State Roundtrip

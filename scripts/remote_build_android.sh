@@ -57,6 +57,10 @@ APK_BYTES="$(stat -c '%s' "${REPO_ROOT}/public/download/ella-world.apk")"
 APK_SHA256="$(sha256sum "${REPO_ROOT}/public/download/ella-world.apk" | awk '{print $1}')"
 AAB_BYTES="$(stat -c '%s' "${REPO_ROOT}/godot_client/build/ella-world.aab")"
 AAB_SHA256="$(sha256sum "${REPO_ROOT}/godot_client/build/ella-world.aab" | awk '{print $1}')"
+VER_CODE="$(sed -n 's/^version\/code=\([0-9][0-9]*\)$/\1/p' "${REPO_ROOT}/godot_client/export_presets.cfg" | head -n 1)"
+VER_NAME="$(sed -n 's/^version\/name="\([^"]*\)"$/\1/p' "${REPO_ROOT}/godot_client/export_presets.cfg" | head -n 1)"
+VER_CODE="${VER_CODE:-2}"
+VER_NAME="${VER_NAME:-1.0.1}"
 BUILT_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
 cat > "${REPO_ROOT}/public/download/ella-world-release.json" <<EOF_META
@@ -66,8 +70,8 @@ cat > "${REPO_ROOT}/public/download/ella-world-release.json" <<EOF_META
   "appName": "Ella's World",
   "applicationId": "com.robertscreations.ellaworld",
   "packageName": "com.robertscreations.ellaworld",
-  "versionName": "1.0.0",
-  "versionCode": 1,
+  "versionName": "${VER_NAME}",
+  "versionCode": ${VER_CODE},
   "engine": "Godot 4.3 Mobile (Vulkan + GL Compatibility) + EllaNativeNet (Rust GDExtension EWLD UDP + RFC 6716 Opus)",
   "minSdk": 21,
   "targetSdk": 34,

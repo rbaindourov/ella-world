@@ -121,12 +121,20 @@ pub fn build_router(state: AppState) -> Router {
         .route("/superadmin/login", post(superadmin_login_handler))
         .route("/superadmin/state", get(superadmin_state_handler))
         .route("/superadmin/invites", post(superadmin_invites_handler))
+        .route("/account/delete-self", post(account_delete_self_handler))
         .route("/android/release", get(android_release_handler));
 
     let static_service = ServeDir::new(&public_dir).not_found_service(ServeFile::new(&index_file));
 
     let compressed_routes = Router::new()
         .route("/health", get(health_handler))
+        .route("/privacy", get(privacy_page_handler))
+        .route("/ella-world/privacy", get(privacy_page_handler))
+        .route("/account-deletion", get(account_deletion_page_handler))
+        .route(
+            "/ella-world/account-deletion",
+            get(account_deletion_page_handler),
+        )
         .nest("/api/ella-world", api_routes.clone())
         .nest("/api", api_routes)
         .nest_service("/ella-world", static_service.clone())
@@ -1698,12 +1706,7 @@ async fn admin_delete_user_handler(
     };
 
     let target = username.trim().to_lowercase();
-    {
-        let mut cfg = world.users_cfg.write().await;
-        cfg.users
-            .retain(|u| !u.username.eq_ignore_ascii_case(&target));
-    }
-    world.persist_users_async().await;
+    world.purge_user_account_data(&target).await;
     st.registry
         .sync_admin_deleted_user(&world_slug, &target)
         .await;
@@ -2948,5 +2951,286 @@ async fn arena_boss_handler(
     {
         Ok(res) => Json(res).into_response(),
         Err(msg) => json_err(StatusCode::BAD_REQUEST, &msg),
+    }
+}
+
+async fn serve_static_html_page(st: &AppState, filename: &str) -> Response {
+    let path = st.world.config.public_dir.join(filename);
+    match tokio::fs::read_to_string(&path).await {
+        Ok(html) => (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            html,
+        )
+            .into_response(),
+        Err(_) => json_err(StatusCode::NOT_FOUND, "Requested policy page not found."),
+    }
+}
+
+async fn privacy_page_handler(State(st): State<AppState>) -> Response {
+    serve_static_html_page(&st, "privacy.html").await
+}
+
+async fn account_deletion_page_handler(State(st): State<AppState>) -> Response {
+    serve_static_html_page(&st, "account-deletion.html").await
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct SelfDeleteAccountPayload {
+    #[serde(default)]
+    token: Option<String>,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default)]
+    password: String,
+    #[serde(default, alias = "world_slug")]
+    world_slug: Option<String>,
+}
+
+fn percent_decode_form_val(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                if let (Some(hi), Some(lo)) = (
+                    (bytes[i + 1] as char).to_digit(16),
+                    (bytes[i + 2] as char).to_digit(16),
+                ) {
+                    out.push(((hi << 4) | lo) as u8);
+                    i += 3;
+                } else {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn parse_self_delete_payload(
+    headers: &HeaderMap,
+    raw_body: &[u8],
+) -> Result<SelfDeleteAccountPayload, String> {
+    let ct = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ct.contains("application/x-www-form-urlencoded") {
+        let mut payload = SelfDeleteAccountPayload::default();
+        let text = std::str::from_utf8(raw_body).map_err(|_| "Invalid UTF-8 form body.")?;
+        for pair in text.split('&') {
+            if pair.is_empty() {
+                continue;
+            }
+            let (k_raw, v_raw) = pair.split_once('=').unwrap_or((pair, ""));
+            let k = percent_decode_form_val(k_raw);
+            let v = percent_decode_form_val(v_raw);
+            match k.as_str() {
+                "token" if !v.trim().is_empty() => payload.token = Some(v),
+                "username" if !v.trim().is_empty() => payload.username = Some(v),
+                "password" => payload.password = v,
+                "worldSlug" | "world_slug" if !v.trim().is_empty() => {
+                    payload.world_slug = Some(v);
+                }
+                _ => {}
+            }
+        }
+        Ok(payload)
+    } else {
+        serde_json::from_slice::<SelfDeleteAccountPayload>(raw_body)
+            .map_err(|_| "Invalid account deletion request body.".to_string())
+    }
+}
+
+async fn account_delete_self_handler(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    raw_body: bytes::Bytes,
+) -> Response {
+    let is_form_post = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .contains("application/x-www-form-urlencoded");
+
+    let respond_err = |status: StatusCode, msg: &str| -> Response {
+        if is_form_post {
+            (
+                status,
+                [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                format!(
+                    "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Account Deletion — Ella's World</title></head><body style=\"font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;padding:2rem;\"><main style=\"max-width:640px;margin:0 auto;background:#1e293b;padding:1.75rem;border-radius:12px;\"><h1>Account Deletion Could Not Complete</h1><p>{}</p><p><a href=\"/ella-world/account-deletion.html\" style=\"color:#38bdf8;\">← Return to Account Deletion Form</a></p></main></body></html>",
+                    msg.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+                ),
+            )
+                .into_response()
+        } else {
+            json_err(status, msg)
+        }
+    };
+
+    let body = match parse_self_delete_payload(&headers, &raw_body) {
+        Ok(b) => b,
+        Err(msg) => return respond_err(StatusCode::BAD_REQUEST, &msg),
+    };
+
+    if body.password.is_empty() {
+        return respond_err(
+            StatusCode::BAD_REQUEST,
+            "Please enter your account password to confirm permanent deletion.",
+        );
+    }
+
+    let bearer_tok = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.strip_prefix("Bearer ").unwrap_or(s).trim().to_string())
+        .filter(|s| !s.is_empty());
+    let effective_tok = body
+        .token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or(bearer_tok);
+
+    let (auth_world_slug, target_uname, auth_user) = if let Some(ref tok) = effective_tok {
+        let Some((slug, world, _sid, uname)) = extract_player_world_and_claims(&st, tok).await
+        else {
+            return respond_err(
+                StatusCode::UNAUTHORIZED,
+                "Invalid or expired session token. Sign in again or use your username and password.",
+            );
+        };
+        let maybe_user = {
+            let cfg = world.users_cfg.read().await;
+            cfg.users
+                .iter()
+                .find(|u| u.username.eq_ignore_ascii_case(&uname))
+                .cloned()
+        };
+        let Some(u_acc) = maybe_user else {
+            return respond_err(StatusCode::NOT_FOUND, "Account no longer exists.");
+        };
+        if !constant_time_str_eq(&u_acc.password, &body.password) {
+            return respond_err(
+                StatusCode::UNAUTHORIZED,
+                "Incorrect password. Enter your current account password to confirm deletion.",
+            );
+        }
+        (slug, u_acc.username.to_lowercase(), u_acc)
+    } else {
+        let raw_uname = body.username.as_deref().unwrap_or("").trim();
+        if raw_uname.is_empty() {
+            return respond_err(
+                StatusCode::BAD_REQUEST,
+                "Please enter your username and password.",
+            );
+        }
+        match st
+            .registry
+            .resolve_login_world_and_user(raw_uname, &body.password, body.world_slug.as_deref())
+            .await
+        {
+            Ok((slug, _w, u_acc)) => (slug, u_acc.username.to_lowercase(), u_acc),
+            Err((status, msg)) => return respond_err(status, &msg),
+        }
+    };
+
+    if auth_user.role.eq_ignore_ascii_case("host") {
+        return respond_err(
+            StatusCode::BAD_REQUEST,
+            "Playground Host accounts cannot be self-deleted while the family playground is active. Ask your Parent Administrator to manage Host accounts in the Parent Admin Panel.",
+        );
+    }
+
+    if auth_user.suspended || auth_user.in_debtors_prison {
+        return respond_err(
+            StatusCode::FORBIDDEN,
+            "Accounts with an active Parent pause or Court task must be deleted via the Parent Admin Panel or by parent email request (robert@winwinhost.com).",
+        );
+    }
+
+    // Collect every playground where this exact user (matching password, non-host, non-penalized) belongs
+    let all_worlds = st.registry.all_worlds().await;
+    let mut target_worlds = Vec::new();
+    for (w_slug, w_engine) in all_worlds {
+        let matched = {
+            let cfg = w_engine.users_cfg.read().await;
+            cfg.users
+                .iter()
+                .find(|u| u.username.eq_ignore_ascii_case(&target_uname))
+                .cloned()
+        };
+        let Some(u_in_w) = matched else {
+            continue;
+        };
+        if w_slug == auth_world_slug
+            || (constant_time_str_eq(&u_in_w.password, &body.password)
+                && !u_in_w.role.eq_ignore_ascii_case("host")
+                && !u_in_w.suspended
+                && !u_in_w.in_debtors_prison)
+        {
+            target_worlds.push((w_slug, w_engine));
+        }
+    }
+
+    let mut deleted_playgrounds = Vec::new();
+    let mut kicked_total = 0usize;
+    for (w_slug, w_engine) in target_worlds {
+        if w_engine.purge_user_account_data(&target_uname).await {
+            deleted_playgrounds.push(w_slug.clone());
+        }
+        st.registry
+            .sync_admin_deleted_user(&w_slug, &target_uname)
+            .await;
+        st.sfu
+            .cleanup_sessions_for_username(&w_slug, &target_uname)
+            .await;
+        st.native_udp
+            .evict_sessions_for_username(&w_slug, &target_uname)
+            .await;
+        let kicked = w_engine
+            .kick_and_remove_user_sessions(
+                &target_uname,
+                "Your account and personal data have been permanently deleted.",
+            )
+            .await;
+        kicked_total += kicked.len();
+    }
+
+    if is_form_post {
+        (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            format!(
+                "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Account Deleted — Ella's World</title></head><body style=\"font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;padding:2rem;\"><main style=\"max-width:640px;margin:0 auto;background:#1e293b;padding:1.75rem;border-radius:12px;\"><h1>✅ Account Permanently Deleted</h1><p>Account <strong>@{}</strong> and its associated personal data have been permanently deleted from {} playground(s).</p><p><a href=\"/ella-world/privacy.html\" style=\"color:#38bdf8;\">Privacy Policy</a></p></main></body></html>",
+                target_uname,
+                deleted_playgrounds.len()
+            ),
+        )
+            .into_response()
+    } else {
+        Json(json!({
+            "ok": true,
+            "deletedUsername": target_uname,
+            "deletedPlaygrounds": deleted_playgrounds,
+            "kickedSessions": kicked_total
+        }))
+        .into_response()
     }
 }

@@ -1,0 +1,33 @@
+{
+  "packageName": "com.robertscreations.ellaworld",
+  "defaultLanguage": "en-US",
+  "title": "Ella's World: 3D Playgrounds",
+  "shortDescription": "Invite-only 3D family playgrounds: fashion runway, sky obby, homes & voice!",
+  "fullDescription": "Ella's World is a private, invite-only 3D multiplayer creative playground built for families and invited real-life friends — with zero advertisements, zero third-party trackers, and complete Parent Admin controls.\n\nINVITE-ONLY FAMILY PLAYGROUNDS\n• Every playground is gated by Parent-approved STAR-XXXX friend invite codes or FAMILY-XXXX founder codes.\n• Parents control chat modes (Full Chat, Safe Quick-Chat, or Muted), live microphone permissions, building/trading permissions, bedtime curfews, and instant session revocation.\n• Cross-play between Android phones, tablets, and desktop web browsers at 20 Hz over native UDP + WebSocket sync.\n\n6 SIGNATURE ACTIVITIES IN ONE 3D WORLD\n• Dress-to-Impress Couture Runway: Style stylized 3D avatars with gowns, separates, glitter/satin fabrics, crowns, and accessories, then compete in timed catwalk shows!\n• Sky Obby & Pro Gauntlet: Race through bounce pads, laser gates, and moving platforms with live speedrun timers and Top-5 Playground leaderboards.\n• Claimable Homes & Voxel Building: Claim 1 of 6 neighborhood plots or prebuilt villas, decorate with interactive beds, sofas, and crystal lamps, and ring friends' doorbells.\n• Pets & Hoverboards: Hatch companion pets (including the Baby Crystal Dragon) and glide across Starlight Plaza on hoverboards.\n• Starlight Crafting Workshop & Crystal Cavern: Mine gems in the Crystal Cavern and craft wands, blades, and aurora lamps.\n• Shadow Rift Arena & Co-Op Dragon Boss: Team up with friends to battle the Obsidian Rift Dragon and dodge multi-ring shockwaves!\n\nPRIVACY FIRST\n• Zero ads, zero data brokers, zero loot-box monetization, and instant in-app or online account deletion at any time.",
+  "category": "GAME_ADVENTURE",
+  "contactEmail": "robert@winwinhost.com",
+  "contactWebsite": "https://robertscreations.com/ella-world/",
+  "privacyPolicyUrl": "https://robertscreations.com/ella-world/privacy.html",
+  "accountDeletionUrl": "https://robertscreations.com/ella-world/account-deletion.html",
+  "releaseNotes": {
+    "en-US": "v1.0.1 (Build 2): Added Invite-Only Multi-Playground switcher, Dress-to-Impress Runway, 6 Claimable Homes, Co-Op Obsidian Dragon Boss, and instant in-app Privacy Policy & Self-Service Account Deletion controls."
+  },
+  "assets": {
+    "icon": "icon-512x512.png",
+    "featureGraphic": "feature-graphic-1024x500.png",
+    "phoneScreenshots": [
+      "phone-1-starlight-plaza-1920x1080.png",
+      "phone-2-dti-runway-1920x1080.png",
+      "phone-3-homes-stargates-1920x1080.png",
+      "phone-4-dragon-boss-arena-1920x1080.png"
+    ],
+    "sevenInchScreenshots": [
+      "tablet7-1-starlight-plaza-1920x1200.png",
+      "tablet7-2-dti-runway-1920x1200.png"
+    ],
+    "tenInchScreenshots": [
+      "tablet10-1-homes-stargates-2560x1600.png",
+      "tablet10-2-dragon-boss-arena-2560x1600.png"
+    ]
+  }
+}

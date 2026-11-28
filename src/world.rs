@@ -1207,6 +1207,92 @@ impl WorldEngine {
         evicted_peer_ids
     }
 
+    /// Permanently removes `username` from this Playground's account roster, device bindings,
+    /// claimed home plots, and obby leaderboards, persisting all updated JSON stores to disk.
+    pub async fn purge_user_account_data(&self, username: &str) -> bool {
+        let target = username.trim().to_lowercase();
+        if target.is_empty() {
+            return false;
+        }
+
+        let removed_user = {
+            let mut cfg = self.users_cfg.write().await;
+            let before = cfg.users.len();
+            cfg.users
+                .retain(|u| !u.username.eq_ignore_ascii_case(&target));
+            for dev in &mut cfg.devices {
+                dev.associated_users
+                    .retain(|au| !au.eq_ignore_ascii_case(&target));
+                if dev.last_username.eq_ignore_ascii_case(&target) {
+                    dev.last_username.clear();
+                }
+            }
+            cfg.users.len() != before
+        };
+        self.persist_users_async().await;
+
+        let homes_changed = {
+            let mut homes = self.homes_data.write().await;
+            let mut changed = false;
+            for plot in &mut homes.plots {
+                if plot
+                    .owner_username
+                    .as_deref()
+                    .is_some_and(|o| o.eq_ignore_ascii_case(&target))
+                {
+                    let pid = plot.plot_id.clone();
+                    *plot = HomePlotClaim::empty(&pid);
+                    changed = true;
+                } else {
+                    let prev_cb = plot.co_builders.len();
+                    plot.co_builders
+                        .retain(|cb| !cb.eq_ignore_ascii_case(&target));
+                    if plot.co_builders.len() != prev_cb {
+                        changed = true;
+                    }
+                }
+            }
+            if changed {
+                homes.version = homes.version.saturating_add(1);
+                Some(homes.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(homes_snap) = homes_changed {
+            let store = Arc::clone(&self.store);
+            tokio::task::spawn_blocking(move || {
+                let _ = store.save_homes(&homes_snap);
+            });
+        }
+
+        let boards_changed = {
+            let mut boards = self.obby_leaderboards.write().await;
+            let prev_e = boards.easy.len();
+            let prev_h = boards.hard.len();
+            boards
+                .easy
+                .retain(|r| !r.username.eq_ignore_ascii_case(&target));
+            boards
+                .hard
+                .retain(|r| !r.username.eq_ignore_ascii_case(&target));
+            if boards.easy.len() != prev_e || boards.hard.len() != prev_h {
+                boards.version = boards.version.saturating_add(1);
+                Some(boards.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(boards_snap) = boards_changed {
+            let store = Arc::clone(&self.store);
+            tokio::task::spawn_blocking(move || {
+                let _ = store.save_leaderboards(&boards_snap);
+            });
+        }
+
+        removed_user
+    }
+
     pub async fn admin_manage_device(
         &self,
         input: AdminManageDeviceInput,

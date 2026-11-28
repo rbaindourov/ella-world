@@ -245,6 +245,10 @@ input[type="color"] {
   color: var(--text-main);
   font-size: 0.86rem;
   font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 

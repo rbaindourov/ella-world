@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account &amp; Data Deletion — Ella's World (com.robertscreations.ellaworld)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      line-height: 1.65;
+      padding: 2.5rem 1.25rem;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 16px;
+      padding: 2rem 2.25rem;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+    h1, h2 {
+      color: #f8fafc;
+      line-height: 1.25;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.85rem;
+    }
+    h2 {
+      margin-top: 1.75rem;
+      font-size: 1.2rem;
+      color: #38bdf8;
+    }
+    a {
+      color: #f472b6;
+    }
+    .meta {
+      color: #94a3b8;
+      font-size: 0.92rem;
+      margin-bottom: 1.5rem;
+    }
+    ol, ul {
+      padding-inline-start: 1.3rem;
+    }
+    li {
+      margin-block-end: 0.5rem;
+    }
+    .delete-card {
+      margin-block: 1.25rem 1.75rem;
+      padding: 1.35rem 1.5rem;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(244, 63, 94, 0.42);
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.35rem;
+      margin-block-end: 1.25rem;
+    }
+    .field label {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .hint {
+      font-size: 0.88rem;
+      color: #94a3b8;
+    }
+    .pw-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: stretch;
+    }
+    .pw-row input {
+      flex: 1 1 auto;
+    }
+    input[type="text"],
+    input[type="password"] {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      padding: 0.72rem 0.85rem;
+      min-height: 48px;
+      box-sizing: border-box;
+      border-radius: 10px;
+      border: 1.5px solid #64748b;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    @media (pointer: coarse) {
+      input[type="text"],
+      input[type="password"],
+      button {
+        min-height: 52px;
+      }
+    }
+    input:user-invalid {
+      border-color: #fb7185;
+      background: rgba(159, 18, 57, 0.16);
+    }
+    input:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: 2px;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      margin-block-end: 1.25rem;
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-block-start: 0.2rem;
+      flex-shrink: 0;
+      accent-color: #f43f5e;
+    }
+    .helper-btn {
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      min-height: 48px;
+      padding: 0 0.95rem;
+      border-radius: 10px;
+      border: 1.5px solid #64748b;
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .danger-submit-btn {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      font-weight: 800;
+      min-height: 48px;
+      padding: 0.75rem 1.35rem;
+      border-radius: 12px;
+      border: none;
+      background: #e11d48;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .danger-submit-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .status-box {
+      margin-block-start: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+    .status-box[hidden] {
+      display: none;
+    }
+    .status-box.is-ok {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+    .status-box.is-err {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      color: #fecdd3;
+    }
+    .nav-bar {
+      margin-block-start: 2rem;
+      padding-block-start: 1.2rem;
+      border-block-start: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Account &amp; Data Deletion — Ella's World</h1>
+    <p class="meta">
+      <strong>Application:</strong> Ella's World (<code>com.robertscreations.ellaworld</code>)<br />
+      <strong>Developer:</strong> WebDesigner.LA / Robert's Creations
+    </p>
+
+    <p>
+      Users and Parents can permanently delete an <strong>Ella's World</strong> account and its associated personal data
+      at any time using instant self-service below, inside the Android/Web app, via the Parent Admin Panel, or by email.
+    </p>
+
+    <h2 id="self-delete-heading">Option 1: Instant Online Self-Service Deletion</h2>
+    <div class="delete-card">
+      <form id="self-delete-form" action="/api/ella-world/account/delete-self" method="POST" aria-labelledby="self-delete-heading">
+        <div class="field">
+          <label for="del-username">Username <span aria-hidden="true">*</span></label>
+          <input
+            type="text"
+            id="del-username"
+            name="username"
+            autocomplete="username"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="next"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="del-password">Current Password <span aria-hidden="true">*</span></label>
+          <div class="pw-row">
+            <input
+              type="password"
+              id="del-password"
+              name="password"
+              autocomplete="current-password"
+              enterkeyhint="next"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-del-pw"
+              class="helper-btn"
+              aria-pressed="false"
+              aria-controls="del-password"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="del-world">Playground Slug (optional)</label>
+          <input
+            type="text"
+            id="del-world"
+            name="worldSlug"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="done"
+            aria-describedby="world-help"
+          />
+          <span id="world-help" class="hint">Leave blank to delete your account across your primary playground and all linked playgrounds.</span>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="del-confirm" name="confirmDelete" value="yes" required />
+          <label for="del-confirm">
+            I understand that deleting my account permanently removes my profile, avatar outfit, coins, items, and claimed home plots immediately.
+          </label>
+        </div>
+
+        <button type="submit" id="del-submit-btn" class="danger-submit-btn">
+          🗑️ Permanently Delete My Account
+        </button>
+
+        <div id="delete-status" class="status-box" role="status" aria-live="polite" hidden></div>
+      </form>
+    </div>
+
+    <h2>Option 2: In-App Deletion (Android App &amp; Parent Admin Panel)</h2>
+    <ol>
+      <li>In the <strong>Ella's World</strong> Android app, tap the top-left Playground button to open the World Menu, open <strong>🎟️ Invites &amp; Admin</strong>, enter your password in the <strong>Delete My Account</strong> box, and tap <strong>🗑️ Delete My Account</strong>.</li>
+      <li>Alternatively, Playground Parent Administrators can open the <strong>Parent Admin Panel</strong> on the Sign-In screen (or at <a href="./">robertscreations.com</a>) and click <strong>Delete</strong> next to any account in their playground.</li>
+    </ol>
+
+    <h2>Option 3: Request Deletion by Email (If You Forgot Your Password)</h2>
+    <ol>
+      <li>Send an email to <a href="mailto:robert@winwinhost.com?subject=Ella%27s%20World%20Account%20Deletion%20Request">robert@winwinhost.com</a> with subject <code>Ella's World Account Deletion Request</code>.</li>
+      <li>Include the <strong>Username</strong> and (if known) the <strong>Playground Name</strong> to be deleted.</li>
+      <li>Email deletion requests are completed within 48 hours and confirmed by reply email.</li>
+    </ol>
+
+    <h2>What Data Is Deleted &amp; Retention Policy</h2>
+    <ul>
+      <li><strong>Permanently Deleted Immediately:</strong> Account username, display name, password credentials, active session tokens, 3D avatar customization profile, inventory/coins, obby leaderboard entries, claimed home plots, and associated device bindings.</li>
+      <li><strong>Retained Data:</strong> Zero personal account data is retained after deletion.</li>
+    </ul>
+
+    <nav class="nav-bar" aria-label="Policy Navigation">
+      <a href="./privacy.html">← Privacy Policy</a>
+      <a href="./">🌟 Return to Ella's World</a>
+    </nav>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('self-delete-form');
+      const userInput = document.getElementById('del-username');
+      const pwInput = document.getElementById('del-password');
+      const worldInput = document.getElementById('del-world');
+      const toggleBtn = document.getElementById('toggle-del-pw');
+      const submitBtn = document.getElementById('del-submit-btn');
+      const statusBox = document.getElementById('delete-status');
+
+      toggleBtn.addEventListener('click', () => {
+        const showing = pwInput.type === 'text';
+        pwInput.type = showing ? 'password' : 'text';
+        toggleBtn.setAttribute('aria-pressed', String(!showing));
+        toggleBtn.textContent = showing ? 'Show' : 'Hide';
+      });
+
+      for (const el of [userInput, pwInput]) {
+        el.addEventListener('input', () => {
+          el.removeAttribute('aria-invalid');
+        });
+      }
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (!form.reportValidity()) {
+          const firstInvalid = form.querySelector(':invalid');
+          if (firstInvalid) firstInvalid.focus();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        statusBox.hidden = false;
+        statusBox.className = 'status-box';
+        statusBox.textContent = 'Deleting account and revoking active sessions...';
+
+        try {
+          const payload = {
+            username: userInput.value.trim(),
+            password: pwInput.value
+          };
+          if (worldInput.value.trim()) {
+            payload.worldSlug = worldInput.value.trim().toLowerCase();
+          }
+          const resp = await fetch('/api/ella-world/account/delete-self', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok && data.ok) {
+            statusBox.className = 'status-box is-ok';
+            const count = Array.isArray(data.deletedPlaygrounds) ? data.deletedPlaygrounds.length : 1;
+            statusBox.textContent = `✅ Account @${data.deletedUsername} and its personal data were permanently deleted across ${count} playground(s).`;
+            form.reset();
+            pwInput.type = 'password';
+            toggleBtn.setAttribute('aria-pressed', 'false');
+            toggleBtn.textContent = 'Show';
+          } else {
+            statusBox.className = 'status-box is-err';
+            statusBox.textContent = data.error || `Account deletion failed (HTTP ${resp.status}).`;
+            pwInput.setAttribute('aria-invalid', 'true');
+            pwInput.focus();
+          }
+        } catch (_err) {
+          statusBox.className = 'status-box is-err';
+          statusBox.textContent = 'Network error while contacting server. Please check your connection and try again.';
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

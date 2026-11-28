@@ -61,6 +61,10 @@ var inv_can_trade_chk: CheckBox = null
 var inv_coins_spin: SpinBox = null
 var inv_max_uses_spin: SpinBox = null
 var inv_expires_spin: SpinBox = null
+var auth_privacy_btn: Button = null
+var auth_delete_account_btn: Button = null
+var self_delete_pw_edit: LineEdit = null
+var self_delete_btn: Button = null
 
 var emote_cycle := ["wave", "dance", "spin", "cheer", "pose", "peace", "flip"]
 var emote_idx: int = 0
@@ -269,6 +273,26 @@ func _build_auth_overlay() -> void:
 	auth_status_label.add_theme_color_override("font_color", Color("#fbbf24"))
 	auth_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(auth_status_label)
+
+	var legal_row := HBoxContainer.new()
+	legal_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	legal_row.add_theme_constant_override("separation", 10)
+	auth_privacy_btn = _make_btn("🔒 Privacy Policy", "#1e293b", "#e2e8f0", Vector2(180, 38))
+	auth_privacy_btn.pressed.connect(func() -> void:
+		_open_policy_url("privacy.html")
+	)
+	auth_delete_account_btn = _make_btn("🗑️ Account Deletion", "#1e293b", "#fda4af", Vector2(195, 38))
+	auth_delete_account_btn.pressed.connect(func() -> void:
+		_open_policy_url("account-deletion.html")
+	)
+	legal_row.add_child(auth_privacy_btn)
+	legal_row.add_child(auth_delete_account_btn)
+	vbox.add_child(legal_row)
+
+func _open_policy_url(page_file: String) -> void:
+	var target_url := "https://robertscreations.com/ella-world/" + page_file
+	if not DisplayServer.get_name().contains("headless"):
+		OS.shell_open(target_url)
 
 func _add_labeled_input(parent: Container, label_txt: String, placeholder: String, secret: bool = false) -> LineEdit:
 	var row := HBoxContainer.new()
@@ -862,6 +886,50 @@ func _populate_invites_and_admin_tab(tab: VBoxContainer) -> void:
 	admin_invites_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inv_scroll.add_child(admin_invites_vbox)
 	tab.add_child(inv_scroll)
+
+	var self_del_hb := HBoxContainer.new()
+	self_del_hb.add_theme_constant_override("separation", 8)
+	self_delete_pw_edit = LineEdit.new()
+	self_delete_pw_edit.secret = true
+	self_delete_pw_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	self_delete_pw_edit.placeholder_text = "Self-Service Account Deletion: enter your account password to confirm"
+	self_delete_btn = _make_btn("🗑️ Delete My Account", "#be123c", "#ffffff", Vector2(205, 38))
+	self_delete_btn.pressed.connect(_delete_self_account_in_app)
+	var menu_priv_btn := _make_btn("🔒 Privacy Policy", "#334155", "#f8fafc", Vector2(165, 38))
+	menu_priv_btn.pressed.connect(func() -> void:
+		_open_policy_url("privacy.html")
+	)
+	self_del_hb.add_child(self_delete_pw_edit)
+	self_del_hb.add_child(self_delete_btn)
+	self_del_hb.add_child(menu_priv_btn)
+	tab.add_child(self_del_hb)
+
+func _delete_self_account_in_app() -> void:
+	if net.auth_token.is_empty():
+		admin_status_label.text = "Sign in first or use Account Deletion on the Sign-In screen."
+		return
+	var pw := self_delete_pw_edit.text if self_delete_pw_edit != null else ""
+	if pw.is_empty():
+		admin_status_label.text = "Enter your current account password to confirm permanent account deletion."
+		return
+	admin_status_label.text = "Permanently deleting your account..."
+	net.request_json("/api/ella-world/account/delete-self", HTTPClient.METHOD_POST, {
+		"token": net.auth_token,
+		"password": pw
+	}, net.auth_token, func(st: int, d: Dictionary) -> void:
+		if st >= 200 and st < 300 and bool(d.get("ok", false)):
+			if self_delete_pw_edit != null:
+				self_delete_pw_edit.text = ""
+			var deleted_u := str(d.get("deletedUsername", net.username))
+			net.disconnect_realtime()
+			net.auth_token = ""
+			net.admin_token = ""
+			net._save_settings()
+			_close_menu()
+			_show_auth_screen("✅ Account @" + deleted_u + " and its personal data have been permanently deleted.")
+		else:
+			admin_status_label.text = str(d.get("error", "Account deletion failed."))
+	)
 
 func _create_parent_admin_invite() -> void:
 	if net.admin_token.is_empty():

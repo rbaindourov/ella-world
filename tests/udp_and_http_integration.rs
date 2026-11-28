@@ -6799,3 +6799,251 @@ async fn invite_only_multi_playground_and_cross_world_avatar_isolation_end_to_en
 
     running.http_task.abort();
 }
+
+async fn http_raw_request(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    content_type: Option<&str>,
+    body: Option<&[u8]>,
+) -> (u16, String, String) {
+    let mut stream = TcpStream::connect(addr).await.expect("connect HTTP");
+    let body_bytes = body.unwrap_or(&[]);
+    let ct_header = content_type
+        .map(|ct| format!("Content-Type: {ct}\r\n"))
+        .unwrap_or_default();
+    let req = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n{ct_header}Accept-Encoding: identity\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+        body_bytes.len()
+    );
+    stream.write_all(req.as_bytes()).await.unwrap();
+    if !body_bytes.is_empty() {
+        stream.write_all(body_bytes).await.unwrap();
+    }
+    let mut raw_resp = Vec::new();
+    stream.read_to_end(&mut raw_resp).await.unwrap();
+    let resp_str = String::from_utf8_lossy(&raw_resp);
+    let (head, body_part) = resp_str
+        .split_once("\r\n\r\n")
+        .expect("valid HTTP response headers");
+    let status: u16 = head
+        .lines()
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
+    (status, head.to_string(), body_part.to_string())
+}
+
+#[tokio::test]
+async fn play_store_privacy_routes_and_self_service_account_deletion_end_to_end() {
+    let cfg = make_test_config("play_store_compliance_delete");
+    let running = start_all_servers(cfg).await.expect("start servers");
+
+    // 1. Verify all public Privacy Policy & Account Deletion routes return 200 OK HTML
+    for route in [
+        "/privacy",
+        "/privacy.html",
+        "/ella-world/privacy",
+        "/ella-world/privacy.html",
+    ] {
+        let (st, head, html) = http_raw_request(running.http_addr, "GET", route, None, None).await;
+        assert_eq!(st, 200, "Route {route} must return 200 OK");
+        assert!(
+            head.to_ascii_lowercase().contains("text/html"),
+            "Route {route} must serve text/html"
+        );
+        assert!(
+            html.contains("Privacy Policy") && html.contains("com.robertscreations.ellaworld"),
+            "Route {route} must serve Privacy Policy HTML (not SPA fallback)"
+        );
+    }
+
+    for route in [
+        "/account-deletion",
+        "/account-deletion.html",
+        "/ella-world/account-deletion",
+        "/ella-world/account-deletion.html",
+    ] {
+        let (st, head, html) = http_raw_request(running.http_addr, "GET", route, None, None).await;
+        assert_eq!(st, 200, "Route {route} must return 200 OK");
+        assert!(
+            head.to_ascii_lowercase().contains("text/html"),
+            "Route {route} must serve text/html"
+        );
+        assert!(
+            html.contains("Account &amp; Data Deletion")
+                && html.contains("com.robertscreations.ellaworld"),
+            "Route {route} must serve Account Deletion HTML"
+        );
+    }
+
+    // 2. Host account ("ella") must be protected against accidental self-deletion (400 Bad Request)
+    let (host_del_st, host_del_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/account/delete-self",
+        Some(json!({
+            "username": "ella",
+            "password": "changeme-starlight",
+            "worldSlug": "ella"
+        })),
+    )
+    .await;
+    assert_eq!(host_del_st, 400);
+    assert!(host_del_res["error"]
+        .as_str()
+        .unwrap_or("")
+        .contains("Host accounts"));
+
+    // 3. Create 2 friend accounts (`reviewer1` for JSON deletion, `reviewer2` for HTML form deletion)
+    let (_, adm_login) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/admin/login",
+        Some(json!({ "password": "changeme-parent-admin" })),
+    )
+    .await;
+    let adm_tok = adm_login["adminToken"].as_str().unwrap().to_string();
+
+    let (_, inv_res) = http_json_auth_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/admin/invites",
+        &adm_tok,
+        Some(json!({
+            "action": "create",
+            "labelNote": "Play Store Reviewer Self-Delete Test",
+            "maxUses": 2
+        })),
+    )
+    .await;
+    let star_code = inv_res["invite"]["code"].as_str().unwrap().to_string();
+
+    let (r1_st, r1_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/invites/redeem",
+        Some(json!({
+            "code": star_code,
+            "username": "reviewer1",
+            "displayName": "Reviewer One",
+            "password": "rev1-secret-2026"
+        })),
+    )
+    .await;
+    assert_eq!(r1_st, 200);
+    let r1_tok = r1_res["token"].as_str().unwrap().to_string();
+
+    // Claim a home plot as reviewer1 so we verify plot release on self-deletion
+    let (claim_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/homes",
+        Some(json!({
+            "token": r1_tok,
+            "action": "claim",
+            "plotId": "plot_1"
+        })),
+    )
+    .await;
+    assert_eq!(claim_st, 200);
+
+    // Wrong password must fail with 401
+    let (wrong_pw_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/account/delete-self",
+        Some(json!({
+            "token": r1_tok,
+            "password": "wrong-password"
+        })),
+    )
+    .await;
+    assert_eq!(wrong_pw_st, 401);
+
+    // Valid in-app self-deletion succeeds and purges account + home claim
+    let (ok_del_st, ok_del_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/account/delete-self",
+        Some(json!({
+            "token": r1_tok,
+            "password": "rev1-secret-2026"
+        })),
+    )
+    .await;
+    assert_eq!(ok_del_st, 200);
+    assert_eq!(ok_del_res["deletedUsername"], "reviewer1");
+
+    // Subsequent login as reviewer1 must fail with 401
+    let (after_login_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/login",
+        Some(json!({
+            "username": "reviewer1",
+            "password": "rev1-secret-2026"
+        })),
+    )
+    .await;
+    assert_eq!(after_login_st, 401);
+
+    // Verify plot_1 was released back to unclaimed
+    let (_, homes_after) =
+        http_json_request(running.http_addr, "GET", "/api/ella-world/homes", None).await;
+    let plot1_owner = homes_after["homes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["plotId"] == "plot_1")
+        .and_then(|p| p["ownerUsername"].as_str());
+    assert!(
+        plot1_owner.is_none(),
+        "Claimed home plot must be released when owner deletes account"
+    );
+
+    // 4. Verify non-JS HTML `<form method="POST">` fallback (`application/x-www-form-urlencoded`)
+    let (r2_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/invites/redeem",
+        Some(json!({
+            "code": star_code,
+            "username": "reviewer2",
+            "displayName": "Reviewer Two",
+            "password": "rev2+form!pw"
+        })),
+    )
+    .await;
+    assert_eq!(r2_st, 200);
+
+    let form_body = b"username=reviewer2&password=rev2%2Bform%21pw&worldSlug=ella";
+    let (form_st, _, form_html) = http_raw_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/account/delete-self",
+        Some("application/x-www-form-urlencoded"),
+        Some(form_body),
+    )
+    .await;
+    assert_eq!(form_st, 200);
+    assert!(form_html.contains("Account Permanently Deleted"));
+
+    let (r2_after_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/login",
+        Some(json!({
+            "username": "reviewer2",
+            "password": "rev2+form!pw"
+        })),
+    )
+    .await;
+    assert_eq!(r2_after_st, 401);
+
+    running.http_task.abort();
+}
