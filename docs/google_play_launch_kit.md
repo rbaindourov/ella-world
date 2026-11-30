@@ -1,6 +1,6 @@
 # Google Play Store Launch Kit — Ella's World (`com.robertscreations.ellaworld`)
 
-Everything required to ship **Ella's World** (`v1.0.1`, `versionCode = 2`) onto Google Play Store is built, tested, signed, and deployed live.
+Everything required to ship **Ella's World** (`v1.0.2`, `versionCode = 3`) onto Google Play Store is built, tested, signed, and deployed live.
 
 ---
 
@@ -19,7 +19,7 @@ On newly registered Personal Google Play Developer accounts, Google disables the
 4. **Verify your contact phone number**: Unlocks automatically as soon as Google approves step #1 (SMS/call 6-digit PIN).
 
 > **Immediate Family Access Right Now (No Waiting on Google KYC):**
-> Friends and family can install the identical release-signed Android APK (`v1.0.1`, `versionCode: 2`) immediately from https://robertscreations.com:4444/download/ella-world.apk or via the scannable QR tab on https://robertscreations.com:4444/. Because both `ella-world.apk` and `ella-world.aab` are signed with `/home/robert/android-build/ella-world-release.keystore` (`CN=Ella World Family Release`, valid until 2054), Play Store updates remain signature-compatible.
+> Friends and family can install the identical release-signed Android APK (`v1.0.2`, `versionCode: 3`) immediately from https://robertscreations.com:4444/download/ella-world.apk or via the scannable QR tab on https://robertscreations.com:4444/. Because both `ella-world.apk` and `ella-world.aab` are signed with `/home/robert/android-build/ella-world-release.keystore` (`CN=Ella World Family Release`, valid until 2054), Play Store updates remain signature-compatible.
 
 ---
 
@@ -29,11 +29,11 @@ All engineering, policy endpoints, graphic assets, signed bundles, and API uploa
 
 | Requirement | Status | Location / Live URL |
 | :--- | :--- | :--- |
-| **Signed Play Store App Bundle (`.aab`)** | Ready (`v1.0.1`, `versionCode: 2`, Target SDK 34, Min SDK 26) | `godot_client/build/ella-world.aab` (also cached on `water:~/builds/ella-world/godot_client/build/ella-world.aab`) |
-| **Signed Family Direct APK (`.apk`)** | Live (`v1.0.1`, `versionCode: 2`, Target SDK 34) | https://robertscreations.com:4444/download/ella-world.apk |
+| **Signed Play Store App Bundle (`.aab`)** | Ready (`v1.0.2`, `versionCode: 3`, Target SDK 34, Min SDK 26) | `godot_client/build/ella-world.aab` (also cached on `water:~/builds/ella-world/godot_client/build/ella-world.aab`) |
+| **Signed Family Direct APK (`.apk`)** | Live (`v1.0.2`, `versionCode: 3`, Target SDK 34) | https://robertscreations.com:4444/download/ella-world.apk |
 | **Public Privacy Policy (Port 443 HTTPS)** | Live (`200 OK`) | https://robertscreations.com/ella-world/privacy.html |
 | **Self-Service Web Account Deletion (Port 443 HTTPS)** | Live (`200 OK` + interactive form) | https://robertscreations.com/ella-world/account-deletion.html |
-| **In-App Privacy & Self-Service Account Deletion** | Built into Web + Godot 4 Android (`v1.0.1`) | Pre-login footer (`🔒 Privacy Policy`, `🗑️ Account Deletion`) + World Menu (`🎟️ Invites & Admin` -> `🗑️ Delete My Account` -> `POST /api/ella-world/account/delete-self`) |
+| **In-App Privacy & Self-Service Account Deletion** | Built into Web + Godot 4 Android (`v1.0.2`) | Pre-login footer (`🔒 Privacy Policy`, `🗑️ Account Deletion`) + World Menu (`🎟️ Invites & Admin` -> `🗑️ Delete My Account` -> `POST /api/ella-world/account/delete-self`) |
 | **App Icon (`512 × 512` PNG, `< 1 MB`)** | Ready (`79 KB`) | `store_listing/icon-512x512.png` |
 | **Feature Graphic (`1024 × 500` PNG, `< 1 MB`)** | Ready (`111 KB`) | `store_listing/feature-graphic-1024x500.png` |
 | **4 Phone 16:9 Screenshots (`1920 × 1080` PNG)** | Ready (real Godot 4 3D renders) | `store_listing/phone-1-*.png` .. `phone-4-*.png` |
@@ -68,7 +68,7 @@ Under **Monitor and improve -> Policy and programs -> App content**:
      - **Username:** `playreviewer`
      - **Password:** `PlayReview-Star2026!`
      - **Additional instructions:**
-       `On the Sign-In screen, leave Server as https://robertscreations.com:4444, enter Username "playreviewer", Password "PlayReview-Star2026!", and Playground "play-review" (or leave Playground blank — it routes automatically to the isolated "play-review" Reviewer Sandbox Playground), then tap "Enter Playground". You can also test Friend Invite registration on the "Friend Invite" tab using active multi-use code STAR-Q9AL-GHNP.`
+       `On the Sign-In screen, enter Username "playreviewer" and Password "PlayReview-Star2026!", then tap "Join 3D Glam World & Voice Party". It routes automatically into the isolated "play-review" Reviewer Sandbox Playground. You can also test Friend Invite registration on the "Friend Invite" tab using active multi-use code STAR-Q9AL-GHNP.`
 3. **Ads:**
    - Select: **No, my app does not contain ads.**
 4. **Content Rating (IARC Questionnaire):**
@@ -113,7 +113,7 @@ node scripts/publish_google_play.mjs \
    - Copy `title`, `shortDescription`, and `fullDescription` from [`store_listing/metadata.json`](../store_listing/metadata.json).
    - Drag in `store_listing/icon-512x512.png`, `store_listing/feature-graphic-1024x500.png`, the 4 `phone-*.png` files, the 2 `tablet7-*.png` files, and the 2 `tablet10-*.png` files.
 2. **Test and release -> Testing -> Internal testing (or Closed testing -> Alpha) -> Create new release**:
-   - Upload `godot_client/build/ella-world.aab` (`versionCode: 2`, `1.0.1`).
+   - Upload `godot_client/build/ella-world.aab` (`versionCode: 3`, `1.0.2`).
    - Paste release notes from `store_listing/metadata.json` and click **Next -> Save and publish**.
 
 > **Note on Google's 12-Tester / 14-Day Rule for Personal Accounts:**

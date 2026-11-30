@@ -238,12 +238,18 @@ async fn resolve_admin_world(
     }
 }
 
-fn verify_superadmin_bearer(st: &AppState, headers: &HeaderMap) -> bool {
+async fn verify_superadmin_bearer(st: &AppState, headers: &HeaderMap) -> bool {
     let Some(raw) = headers.get("authorization").and_then(|v| v.to_str().ok()) else {
         return false;
     };
     let token = raw.strip_prefix("Bearer ").unwrap_or(raw).trim();
-    st.registry.verify_superadmin_token(token)
+    if st.registry.verify_superadmin_token(token) {
+        return true;
+    }
+    if let Some((slug, _)) = resolve_admin_world(st, headers).await {
+        return slug == DEFAULT_WORLD_SLUG;
+    }
+    false
 }
 
 async fn enrich_session_doc(st: &AppState, doc: &mut Value, username: &str, world_slug: &str) {
@@ -1073,11 +1079,12 @@ async fn superadmin_login_handler(
     State(st): State<AppState>,
     Json(body): Json<SuperAdminLoginPayload>,
 ) -> Response {
-    if !st.registry.verify_superadmin_password(&body.password) {
-        return json_err(
-            StatusCode::UNAUTHORIZED,
-            "Incorrect Platform Super-Admin password.",
-        );
+    if !st
+        .registry
+        .verify_superadmin_or_primary_admin_password(&body.password)
+        .await
+    {
+        return json_err(StatusCode::UNAUTHORIZED, "Incorrect Parent Admin password.");
     }
     let token = st.registry.mint_superadmin_token();
     let state_doc = st.registry.superadmin_state().await;
@@ -1090,8 +1097,8 @@ async fn superadmin_login_handler(
 }
 
 async fn superadmin_state_handler(State(st): State<AppState>, headers: HeaderMap) -> Response {
-    if !verify_superadmin_bearer(&st, &headers) {
-        return json_err(StatusCode::UNAUTHORIZED, "Unauthorized superadmin token.");
+    if !verify_superadmin_bearer(&st, &headers).await {
+        return json_err(StatusCode::UNAUTHORIZED, "Unauthorized admin token.");
     }
     Json(st.registry.superadmin_state().await).into_response()
 }
@@ -1101,8 +1108,8 @@ async fn superadmin_invites_handler(
     headers: HeaderMap,
     Json(body): Json<SuperAdminInviteActionInput>,
 ) -> Response {
-    if !verify_superadmin_bearer(&st, &headers) {
-        return json_err(StatusCode::UNAUTHORIZED, "Unauthorized superadmin token.");
+    if !verify_superadmin_bearer(&st, &headers).await {
+        return json_err(StatusCode::UNAUTHORIZED, "Unauthorized admin token.");
     }
     match st.registry.superadmin_manage_invite(body).await {
         Ok(ticket) => {

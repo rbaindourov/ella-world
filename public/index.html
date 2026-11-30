@@ -47,11 +47,6 @@
         <div role="tabpanel" id="login-panel-signin" aria-labelledby="login-tab-signin">
           <div class="login-panel-inner">
             <form id="friend-login-form" class="auth-form" method="post" action="/api/ella-world/login" aria-labelledby="login-tab-signin">
-              <div class="field-group" id="login-playground-group" hidden>
-                <label for="login-playground-select">Playground to Enter</label>
-                <select id="login-playground-select" name="worldSlug"></select>
-              </div>
-
               <div class="field-group">
                 <label for="login-username">Friend Username</label>
                 <input
@@ -63,7 +58,8 @@
                   autocorrect="off"
                   autocapitalize="none"
                   enterkeyhint="next"
-                  placeholder="e.g. ella, maya, chloe, leo..."
+                  placeholder="e.g. ella, maya, chloe, robert..."
+                  autofocus
                   required
                 />
               </div>
@@ -95,12 +91,12 @@
           </div>
         </div>
 
-        <!-- TAB PANEL 2: Redeem Friend (STAR-...) or Family Founder (FAMILY-...) Invite -->
-        <div role="tabpanel" id="login-panel-invite" aria-labelledby="login-tab-invite" hidden="until-found">
+        <!-- TAB PANEL 2: Redeem Friend Invite -->
+        <div role="tabpanel" id="login-panel-invite" aria-labelledby="login-tab-invite" hidden>
           <div class="login-panel-inner">
             <div class="field-group">
               <div class="label-row">
-                <label for="invite-code-input">Invite Code (<code>STAR-...</code> or <code>FAMILY-...</code>)</label>
+                <label for="invite-code-input">Friend Invite Code</label>
                 <button type="button" id="inspect-invite-btn" class="text-btn">Check code</button>
               </div>
               <input
@@ -112,7 +108,7 @@
                 autocorrect="off"
                 autocapitalize="characters"
                 enterkeyhint="next"
-                placeholder="STAR-XXXX-XXXX or FAMILY-XXXX-XXXX"
+                placeholder="STAR-XXXX-XXXX"
               />
             </div>
 
@@ -257,7 +253,7 @@
         </div>
 
         <!-- TAB PANEL 3: Native Godot 4 Android App Download & Scannable QR Card -->
-        <div role="tabpanel" id="login-panel-android" aria-labelledby="login-tab-android" tabindex="0" hidden="until-found">
+        <div role="tabpanel" id="login-panel-android" aria-labelledby="login-tab-android" tabindex="0" hidden>
           <div class="login-panel-inner android-qr-panel">
             <div class="android-qr-layout">
               <div id="login-apk-qr-box" class="qr-svg-box" aria-label="Scan QR code to download Ella's World Android APK"></div>
@@ -279,9 +275,6 @@
       <div class="login-footer">
         <button type="button" id="open-admin-from-login" class="secondary-outline-btn">
           🔐 Parent Admin Panel
-        </button>
-        <button type="button" id="open-superadmin-from-login" class="secondary-outline-btn" title="Platform Super-Admin (Issue FAMILY-... Playground Founder Codes)">
-          🏛️ Founder Admin
         </button>
         <a href="/ella-world/privacy.html" target="_blank" rel="noopener" class="secondary-outline-btn">
           🔒 Privacy Policy
@@ -1344,7 +1337,12 @@
           <div class="admin-card admin-invites-card">
             <div class="admin-card-header-row">
               <h3 id="admin-invites-heading">🎟️ Friend Invites &amp; Host Approvals (<span id="admin-invite-count">0</span>)</h3>
-              <span id="admin-world-slug-badge" class="mode-badge">Playground: ella</span>
+              <div class="btn-group">
+                <span id="admin-world-slug-badge" class="mode-badge">Playground: ella</span>
+                <button type="button" id="open-playgrounds-from-admin" class="small-action-btn" title="View or create additional isolated Family Playgrounds">
+                  🏰 Family Playgrounds
+                </button>
+              </div>
             </div>
             <p class="small-note">
               Create active <code>STAR-...</code> Friend Invite codes with preset safety &amp; coin defaults, or approve/reject pending invites drafted by your Kid Host in 1 click!
@@ -2247,24 +2245,24 @@
     </div>
   </dialog>
 
-  <!-- MODAL 14: Platform Super-Admin (Issue FAMILY-... Parent Founder Codes) -->
+  <!-- MODAL 14: Family Playgrounds Manager (Accessible inside Parent Admin Panel with Parent Master Password) -->
   <dialog id="superadmin-dialog" closedby="any" aria-labelledby="superadmin-dialog-title">
     <div class="modal-shell modal-wide">
       <header class="modal-header">
-        <h2 id="superadmin-dialog-title">🏛️ Platform Founder Admin — Family Playgrounds &amp; <code>FAMILY-...</code> Invites</h2>
-        <button type="button" class="modal-close-btn" data-close-dialog="superadmin-dialog" aria-label="Close Platform Founder Admin">✕</button>
+        <h2 id="superadmin-dialog-title">🏰 Family Playgrounds Manager</h2>
+        <button type="button" class="modal-close-btn" data-close-dialog="superadmin-dialog" aria-label="Close Family Playgrounds Manager">✕</button>
       </header>
       <div class="modal-body">
         <form id="superadmin-auth-form" class="auth-form" method="post" action="/api/ella-world/superadmin/login" aria-labelledby="superadmin-dialog-title">
           <p class="small-note">
-            Enter the <strong>Platform Super-Admin Password</strong> (<code>ELLA_SUPERADMIN_PASSWORD</code>) to issue <code>FAMILY-...</code> Founder Invite codes so invited families can spin up isolated Playgrounds.
+            Enter your <strong>Parent Master Password</strong> to view hosted Family Playgrounds or create a new Playground invite for another family.
           </p>
           <div class="field-group">
-            <label for="superadmin-password-input">Platform Super-Admin Password</label>
+            <label for="superadmin-password-input">Parent Master Password</label>
             <input type="password" id="superadmin-password-input" name="password" autocomplete="current-password" required autofocus />
           </div>
           <p id="superadmin-auth-error" class="error-banner" hidden role="alert"></p>
-          <button type="submit" class="primary-cta-btn">Unlock Founder Admin</button>
+          <button type="submit" class="primary-cta-btn">Unlock Family Playgrounds</button>
         </form>
 
         <div id="superadmin-dashboard-content" hidden>

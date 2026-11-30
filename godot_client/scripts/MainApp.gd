@@ -114,13 +114,14 @@ func _wire_signals() -> void:
 func _check_cmdline_invite_or_saved_session() -> void:
 	server_url_edit.text = net.server_base_url
 	login_user_edit.text = net.username
-	login_world_edit.text = net.current_world_slug
+	login_world_edit.text = ""
 
 	for arg in OS.get_cmdline_args():
 		if arg.contains("invite="):
 			var idx := arg.find("invite=")
 			var code := arg.substr(idx + 7).split("&")[0].strip_edges().to_upper()
 			if code.begins_with("FAMILY-"):
+				auth_tabs.set_tab_hidden(2, false)
 				fam_code_edit.text = code
 				auth_tabs.current_tab = 2
 			elif not code.is_empty():
@@ -185,12 +186,13 @@ func _build_auth_overlay() -> void:
 	card.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "👑 Ella's World — Invite-Only Family 3D Playgrounds"
+	title.text = "👑 Ella's Starlight Glam Plaza"
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color("#ffffff"))
 	vbox.add_child(title)
 
 	var srv_row := HBoxContainer.new()
+	srv_row.visible = false
 	var srv_lbl := Label.new()
 	srv_lbl.text = "Server:"
 	srv_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
@@ -208,11 +210,12 @@ func _build_auth_overlay() -> void:
 	# Tab 0: Sign In
 	var tab_login := VBoxContainer.new()
 	tab_login.name = "✨ Sign In"
-	tab_login.add_theme_constant_override("separation", 8)
-	login_user_edit = _add_labeled_input(tab_login, "Username", "e.g. ella")
+	tab_login.add_theme_constant_override("separation", 10)
+	login_user_edit = _add_labeled_input(tab_login, "Username", "e.g. ella, maya, robert...")
 	login_pass_edit = _add_labeled_input(tab_login, "Password", "Your secret password", true)
-	login_world_edit = _add_labeled_input(tab_login, "Playground (optional)", "ella")
-	var btn_signin := _make_btn("🚀 Enter Playground", "#38bdf8", "#0f172a", Vector2(220, 46))
+	login_world_edit = _add_labeled_input(tab_login, "Playground (optional)", "")
+	login_world_edit.get_parent().visible = false
+	var btn_signin := _make_btn("✨ Join 3D Glam World & Voice Party", "#ec4899", "#ffffff", Vector2(280, 48))
 	btn_signin.pressed.connect(func() -> void:
 		net.set_server_url(server_url_edit.text)
 		auth_status_label.text = "Signing in..."
@@ -267,9 +270,10 @@ func _build_auth_overlay() -> void:
 	fam_vb.add_child(btn_fam)
 	tab_fam.add_child(fam_vb)
 	auth_tabs.add_child(tab_fam)
+	auth_tabs.set_tab_hidden(2, true)
 
 	auth_status_label = Label.new()
-	auth_status_label.text = "Invite-only family platform • Sign in or enter a STAR / FAMILY invite code."
+	auth_status_label.text = "Enter your username and password to join your friends in 3D!"
 	auth_status_label.add_theme_color_override("font_color", Color("#fbbf24"))
 	auth_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(auth_status_label)

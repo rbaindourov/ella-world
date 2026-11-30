@@ -10,7 +10,7 @@
   "privacyPolicyUrl": "https://robertscreations.com/ella-world/privacy.html",
   "accountDeletionUrl": "https://robertscreations.com/ella-world/account-deletion.html",
   "releaseNotes": {
-    "en-US": "v1.0.1 (Build 2): Added Invite-Only Multi-Playground switcher, Dress-to-Impress Runway, 6 Claimable Homes, Co-Op Obsidian Dragon Boss, and instant in-app Privacy Policy & Self-Service Account Deletion controls."
+    "en-US": "v1.0.2 (Build 3): Streamlined 2-field Sign-In screen, unified Parent Master Password controls, Dress-to-Impress Runway, 6 Claimable Homes, Co-Op Obsidian Dragon Boss, and instant Account Deletion."
   },
   "assets": {
     "icon": "icon-512x512.png",

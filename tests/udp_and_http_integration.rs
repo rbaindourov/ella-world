@@ -7045,5 +7045,44 @@ async fn play_store_privacy_routes_and_self_service_account_deletion_end_to_end(
     .await;
     assert_eq!(r2_after_st, 401);
 
+    // 5. Verify simplified Sign-In HTML (boolean `hidden` on inactive panels, zero Founder Admin clutter)
+    //    and unified Parent Master Password authorization on `/superadmin/*` (no separate Founder password required!)
+    let (idx_st, _, idx_html) = http_raw_request(running.http_addr, "GET", "/", None, None).await;
+    assert_eq!(idx_st, 200);
+    assert!(
+        !idx_html.contains("open-superadmin-from-login"),
+        "Login footer must not clutter Sign-In with a separate Founder Admin button"
+    );
+    assert!(
+        !idx_html.contains("id=\"login-panel-invite\" aria-labelledby=\"login-tab-invite\" hidden=\"until-found\""),
+        "Inactive login tabpanels must use boolean `hidden` (`display: none`) so they never block pointer clicks on Sign-In inputs"
+    );
+
+    let (sa_pw_st, sa_pw_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/superadmin/login",
+        Some(json!({ "password": "changeme-parent-admin" })),
+    )
+    .await;
+    assert_eq!(
+        sa_pw_st, 200,
+        "Primary Parent Master Password must unlock Family Playgrounds management without a second Founder password"
+    );
+    assert!(sa_pw_res["superadminToken"].as_str().is_some());
+
+    let (sa_reuse_st, _) = http_json_auth_request(
+        running.http_addr,
+        "GET",
+        "/api/ella-world/superadmin/state",
+        &adm_tok,
+        None,
+    )
+    .await;
+    assert_eq!(
+        sa_reuse_st, 200,
+        "Primary Ella Parent Admin bearer token must directly authorize /superadmin/state"
+    );
+
     running.http_task.abort();
 }

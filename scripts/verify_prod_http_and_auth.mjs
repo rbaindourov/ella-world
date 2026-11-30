@@ -61,6 +61,7 @@ function extractAssetPaths(html) {
     'js/ws_spine.js',
     'js/voice.js',
     'js/device_sig.js',
+    'js/qr_svg.js',
     'js/world3d.js',
     'models/ella_dti_wardrobe.glb',
     'models/ella_world_props_loot.glb',
@@ -118,6 +119,12 @@ async function main() {
   if (!report.hasModalGlamStudioStage) {
     throw new Error('Root HTML is missing Top-Layer Modal Glam Studio stage markup');
   }
+  if (htmlRes.body.includes('open-superadmin-from-login')) {
+    throw new Error('Root HTML still exposes confusing #open-superadmin-from-login button on Sign-In');
+  }
+  if (htmlRes.body.includes('id="login-panel-invite" aria-labelledby="login-tab-invite" hidden="until-found"')) {
+    throw new Error('Root HTML uses hidden="until-found" on inactive login panels (blocks pointer clicks)');
+  }
 
   // 2. Verify all local CSS, JS, and ES module assets return 200 OK
   const extracted = extractAssetPaths(htmlRes.body);
@@ -137,6 +144,12 @@ async function main() {
     }
     if (rel.endsWith('app.js') && !assetRes.body.includes('avatarDialog.showModal()')) {
       throw new Error('app.js is missing avatarDialog.showModal() modal Glam Studio trigger');
+    }
+    if (
+      rel.includes('styles.css') &&
+      !assetRes.body.includes('.login-panels-stack > [role="tabpanel"][hidden]')
+    ) {
+      throw new Error('styles.css is missing .login-panels-stack > [role="tabpanel"][hidden] display:none guard');
     }
   }
 

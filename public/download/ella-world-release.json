@@ -4,8 +4,8 @@
   "appName": "Ella's World",
   "applicationId": "com.robertscreations.ellaworld",
   "packageName": "com.robertscreations.ellaworld",
-  "versionName": "1.0.1",
-  "versionCode": 2,
+  "versionName": "1.0.2",
+  "versionCode": 3,
   "engine": "Godot 4.3 Mobile (Vulkan + GL Compatibility) + EllaNativeNet (Rust GDExtension EWLD UDP + RFC 6716 Opus)",
   "minSdk": 21,
   "targetSdk": 34,
@@ -13,14 +13,14 @@
   "downloadUrl": "/download/ella-world.apk",
   "apkBytes": 75662724,
   "sizeBytes": 75662724,
-  "sha256": "a0d6f30044963ee5e239cde044fd9714916898f74e8fa69ef4f13d163e67d929",
+  "sha256": "2026bdc723b2a15ea28da23bb7dfc99f643258b95285cda5b06731fe523b6c1d",
   "aabConfigured": true,
   "playStoreBundle": {
     "format": "aab",
     "minSdk": 26,
     "targetSdk": 34,
-    "sizeBytes": 75336065,
-    "sha256": "e009ec28ba1ad5223b1b9d8205ad0f33415d5e151cad415b3e2e850782df3e94"
+    "sizeBytes": 75336229,
+    "sha256": "d34cbd84946c2ef474970f4499a6189a1239796581d636e3d53a42e6a49f8d66"
   },
-  "builtAt": "2026-11-28T12:25:16Z"
+  "builtAt": "2026-11-30T19:54:03Z"
 }

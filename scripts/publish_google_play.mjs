@@ -433,7 +433,7 @@ async function main() {
       track: opts.track,
       releases: [
         {
-          name: `v1.0.1 (${versionCode})`,
+          name: `Build ${versionCode}`,
           versionCodes: [String(versionCode)],
           status: opts.status,
           releaseNotes

@@ -8602,13 +8602,14 @@ function selectLoginTab(modeKey, moveFocus = false) {
     entry.tab.setAttribute('aria-selected', String(active));
     entry.tab.tabIndex = active ? 0 : -1;
     entry.tab.toggleAttribute('focusgroupstart', active);
+    entry.panel.hidden = !active;
     if (active) {
-      entry.panel.removeAttribute('hidden');
       entry.tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       if (moveFocus) entry.tab.focus();
-    } else {
-      entry.panel.setAttribute('hidden', 'until-found');
     }
+  }
+  if (modeKey === 'signin' && !moveFocus && loginUsernameInput && !loginUsernameInput.value) {
+    loginUsernameInput.focus();
   }
   if (modeKey === 'android') {
     refreshAndroidReleaseCard();
@@ -9260,14 +9261,31 @@ document.getElementById('admin-create-invite-form')?.addEventListener('submit', 
   if (noteEl) noteEl.value = '';
 });
 
-// 7. Platform Super-Admin Modal (`FAMILY-...` Founder Codes)
+// 7. Family Playgrounds Manager (Unlocked directly from Parent Admin Panel with zero extra password)
 const superadminDialog = document.getElementById('superadmin-dialog');
 const superadminAuthForm = document.getElementById('superadmin-auth-form');
 const superadminDashboardContent = document.getElementById('superadmin-dashboard-content');
 
-document.getElementById('open-superadmin-from-login')?.addEventListener('click', () => {
+async function openFamilyPlaygroundsManager() {
+  if (adminToken && (!currentWorldSlug || currentWorldSlug === 'ella')) {
+    const res = await fetch('/api/ella-world/superadmin/state', {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    }).catch(() => null);
+    if (res && res.ok) {
+      const platform = await res.json().catch(() => null);
+      superadminToken = adminToken;
+      if (superadminAuthForm) superadminAuthForm.hidden = true;
+      if (superadminDashboardContent) superadminDashboardContent.hidden = false;
+      renderSuperadminPlatform(platform);
+      superadminDialog?.showModal();
+      return;
+    }
+  }
   superadminDialog?.showModal();
-});
+}
+
+document.getElementById('open-superadmin-from-login')?.addEventListener('click', openFamilyPlaygroundsManager);
+document.getElementById('open-playgrounds-from-admin')?.addEventListener('click', openFamilyPlaygroundsManager);
 
 function renderSuperadminPlatform(platform) {
   if (!platform) return;

@@ -403,6 +403,20 @@ impl PlaygroundRegistry {
         constant_time_str_eq(&expected, candidate)
     }
 
+    pub async fn verify_superadmin_or_primary_admin_password(&self, candidate: &str) -> bool {
+        if self.verify_superadmin_password(candidate) {
+            return true;
+        }
+        let primary_admin_pw = self
+            .default_world
+            .users_cfg
+            .read()
+            .await
+            .admin_password
+            .clone();
+        constant_time_str_eq(&primary_admin_pw, candidate)
+    }
+
     pub fn mint_superadmin_token(&self) -> String {
         let now = now_ms();
         let exp = now.saturating_add(self.base_config.token_ttl_ms());
@@ -678,6 +692,9 @@ impl PlaygroundRegistry {
         let worlds = self.all_worlds().await;
         let mut list = Vec::with_capacity(worlds.len());
         for (slug, w) in worlds {
+            if slug == "play-review" {
+                continue;
+            }
             let cfg = w.users_cfg.read().await;
             let online = w.players.read().await.len();
             list.push(json!({
