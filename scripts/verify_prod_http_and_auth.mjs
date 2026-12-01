@@ -245,6 +245,16 @@ async function main() {
     );
   }
 
+  // 6. Verify /download/ella-world.apk HEAD streaming route returns 200 OK
+  const apkHeadRes = await requestUrl(`${BASE_ORIGIN}/download/ella-world.apk`, {
+    method: 'HEAD',
+  });
+  report.apkHeadStatus = apkHeadRes.status;
+  report.apkContentLength = Number(apkHeadRes.headers['content-length'] || 0);
+  if (apkHeadRes.status !== 200) {
+    throw new Error(`Expected HTTP 200 on HEAD /download/ella-world.apk, got ${apkHeadRes.status}`);
+  }
+
   console.log(JSON.stringify(report, null, 2));
 }
 
