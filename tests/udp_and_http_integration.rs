@@ -7086,3 +7086,277 @@ async fn play_store_privacy_routes_and_self_service_account_deletion_end_to_end(
 
     running.http_task.abort();
 }
+
+#[tokio::test]
+async fn starlight_sanctum_raid_boss_arcade_clubhouse_and_pixel_stickers_end_to_end() {
+    use ella_world::udp_wire::{DecodedC2SState, ZONE_CLUBHOUSE, ZONE_PLAZA, ZONE_SANCTUM};
+
+    let cfg = make_test_config("sanctum_clubhouse_stickers");
+    let running = start_all_servers(cfg).await.expect("start servers");
+
+    let (login_st, login_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/login",
+        Some(json!({
+            "username": "ella",
+            "password": "changeme-starlight",
+            "clientId": "ella-sanctum-1"
+        })),
+    )
+    .await;
+    assert_eq!(login_st, 200);
+    let token = login_res["token"].as_str().unwrap().to_string();
+    let self_id = login_res["selfId"].as_str().unwrap().to_string();
+
+    // Grant Ella the Plasma Ray Gun so she can burn down the 36-HP Guardian swiftly
+    {
+        let mut cfg_w = running.world.users_cfg.write().await;
+        let u = cfg_w
+            .users
+            .iter_mut()
+            .find(|u| u.username == "ella")
+            .unwrap();
+        u.inventory.insert("legendary_ray_gun".into(), 1);
+    }
+
+    // 1. Verify `/economy/catalog` exposes `sanctum` snapshot and `allowedPixelStickers`
+    let (cat_st, cat_res) = http_json_request(
+        running.http_addr,
+        "GET",
+        "/api/ella-world/economy/catalog",
+        None,
+    )
+    .await;
+    assert_eq!(cat_st, 200);
+    assert!(cat_res["sanctum"]["boss"]["active"].as_bool().unwrap());
+    assert!(cat_res["allowedPixelStickers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_str() == Some("[sticker:wizard_cat_spell]")));
+
+    // 2. Enter Starlight Sanctum (`ZONE_SANCTUM = 4`), harvest West Gallery crystal, and verify Triumph Vault lock
+    let (p_st, p_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/portal",
+        Some(json!({ "token": token, "targetZone": ZONE_SANCTUM })),
+    )
+    .await;
+    assert_eq!(p_st, 200);
+    assert_eq!(p_res["zone"], ZONE_SANCTUM);
+    assert!(p_res["sanctum"]["boss"]["active"].as_bool().unwrap());
+
+    // Try opening North Triumph Vault before defeating Guardian -> rejected!
+    running
+        .world
+        .apply_c2s_state(
+            &self_id,
+            DecodedC2SState {
+                seq: 1,
+                client_time_ms: 100,
+                x: 0.0,
+                y: 1.5,
+                z: -41.0,
+                ry: 0.0,
+                anim: "idle".into(),
+                emote: None,
+                muted: false,
+                speaking: false,
+                zone: ZONE_SANCTUM,
+            },
+        )
+        .await;
+    let (vault_locked_st, vault_locked_err) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/interact",
+        Some(json!({ "token": token, "nodeId": "sanctum_triumph_vault" })),
+    )
+    .await;
+    assert_eq!(
+        vault_locked_st, 400,
+        "Triumph Vault must stay sealed while Guardian is active: {vault_locked_err}"
+    );
+
+    // Harvest `sanctum_crystal_w1` at `(-14.5, 0.0, 2.5)`
+    running
+        .world
+        .apply_c2s_state(
+            &self_id,
+            DecodedC2SState {
+                seq: 2,
+                client_time_ms: 200,
+                x: -14.2,
+                y: 0.0,
+                z: 2.5,
+                ry: 0.0,
+                anim: "idle".into(),
+                emote: None,
+                muted: false,
+                speaking: false,
+                zone: ZONE_SANCTUM,
+            },
+        )
+        .await;
+    let (harv_st, harv_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/interact",
+        Some(json!({ "token": token, "nodeId": "sanctum_crystal_w1" })),
+    )
+    .await;
+    assert_eq!(harv_st, 200, "harvest failed: {harv_res}");
+    let drop_id = harv_res["drop"]["id"].as_str().unwrap().to_string();
+
+    // Pick up the crystal drop
+    let (pick_st, pick_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/pickup",
+        Some(json!({ "token": token, "dropId": drop_id })),
+    )
+    .await;
+    assert_eq!(pick_st, 200, "pickup failed: {pick_res}");
+
+    // 3. Step into Crystal Boss Hall `(0.0, 0.0, -21.5)`, tick Sanctum AI, and defeat `crystal_guardian`!
+    running
+        .world
+        .apply_c2s_state(
+            &self_id,
+            DecodedC2SState {
+                seq: 3,
+                client_time_ms: 300,
+                x: 0.0,
+                y: 0.0,
+                z: -21.5,
+                ry: std::f32::consts::PI,
+                anim: "idle".into(),
+                emote: None,
+                muted: false,
+                speaking: false,
+                zone: ZONE_SANCTUM,
+            },
+        )
+        .await;
+    running.world.tick_sanctum_if_occupied().await;
+
+    let mut boss_defeated = false;
+    for _ in 0..24 {
+        tokio::time::sleep(std::time::Duration::from_millis(230)).await;
+        let (atk_st, atk_res) = http_json_request(
+            running.http_addr,
+            "POST",
+            "/api/ella-world/dungeon/attack",
+            Some(json!({
+                "token": token,
+                "mobId": "crystal_guardian",
+                "mode": "raygun"
+            })),
+        )
+        .await;
+        assert_eq!(atk_st, 200, "Guardian attack failed: {atk_res}");
+        if atk_res["defeated"].as_bool() == Some(true) {
+            boss_defeated = true;
+            assert_eq!(atk_res["boss"]["animClip"], "Boss_Defeat");
+            assert!(atk_res["bossRewards"].as_array().unwrap().len() == 1);
+            assert!(atk_res["sanctum"]["drops"].as_array().unwrap().len() >= 3);
+            break;
+        }
+    }
+    assert!(boss_defeated, "Starlight Crystal Guardian must be defeated");
+
+    // Now North Triumph Vault `(0.0, 1.5, -41.6)` opens without requiring a key!
+    running
+        .world
+        .apply_c2s_state(
+            &self_id,
+            DecodedC2SState {
+                seq: 4,
+                client_time_ms: 900,
+                x: 0.0,
+                y: 1.5,
+                z: -41.0,
+                ry: 0.0,
+                anim: "idle".into(),
+                emote: None,
+                muted: false,
+                speaking: false,
+                zone: ZONE_SANCTUM,
+            },
+        )
+        .await;
+    let (vault_ok_st, vault_ok_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/interact",
+        Some(json!({ "token": token, "nodeId": "sanctum_triumph_vault" })),
+    )
+    .await;
+    assert_eq!(
+        vault_ok_st, 200,
+        "Triumph Vault must open after Guardian defeat: {vault_ok_res}"
+    );
+
+    // 4. Transition into Starlight Arcade & Forensics Clubhouse (`ZONE_CLUBHOUSE = 5`), fire light-show, and return to Plaza
+    let (club_st, club_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/portal",
+        Some(json!({ "token": token, "targetZone": ZONE_CLUBHOUSE })),
+    )
+    .await;
+    assert_eq!(club_st, 200);
+    assert_eq!(club_res["zone"], ZONE_CLUBHOUSE);
+
+    let ray_res = running
+        .world
+        .fire_plaza_raygun(&self_id, "ella", [0.0, 1.5, -3.0])
+        .await
+        .expect("Ray Gun light-show should work inside Arcade Clubhouse");
+    assert_eq!(ray_res["ok"], true);
+
+    let (plaza_st, plaza_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/dungeon/portal",
+        Some(json!({ "token": token, "targetZone": ZONE_PLAZA })),
+    )
+    .await;
+    assert_eq!(plaza_st, 200);
+    assert_eq!(plaza_res["zone"], ZONE_PLAZA);
+
+    // 5. Verify Neural-Net Pixel Sticker tokens `[sticker:wizard_cat_spell]` work even under `quick_only` chat mode,
+    //    while arbitrary free-text is blocked under `quick_only`!
+    {
+        let mut cfg_w = running.world.users_cfg.write().await;
+        cfg_w.global_chat_mode = "quick_only".into();
+    }
+    let (free_st, _) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/chat",
+        Some(json!({ "token": token, "text": "Unlisted custom chat sentence" })),
+    )
+    .await;
+    assert_eq!(
+        free_st, 400,
+        "unlisted sentence must be blocked in quick_only"
+    );
+
+    let (stk_st, stk_res) = http_json_request(
+        running.http_addr,
+        "POST",
+        "/api/ella-world/chat",
+        Some(json!({ "token": token, "text": "[sticker:wizard_cat_spell]" })),
+    )
+    .await;
+    assert_eq!(
+        stk_st, 200,
+        "curated pixel sticker token must pass quick_only filter: {stk_res}"
+    );
+    assert_eq!(stk_res["message"]["text"], "[sticker:wizard_cat_spell]");
+
+    running.http_task.abort();
+}

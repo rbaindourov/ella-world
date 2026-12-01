@@ -16,12 +16,15 @@ use crate::economy::{
     roll_crystal_loot, roll_golden_chest_loot, roll_hatched_pet, roll_mob_loot,
     roll_wooden_chest_loot, sanitize_and_validate_offer, ArenaBossSnapshot, ArenaPlayerStatus,
     ArenaSnapshot, ArenaState, DungeonMob, DungeonSnapshot, DungeonState, PrisonSnapshot,
-    PrisonState, TradeSession, TradeSideOffer, ARENA_AEGIS_MAX_HP, ARENA_BOSS_ALTAR_POS,
-    ARENA_RETURN_PORTAL_POS, ARENA_SPAWN_POS, CRAFTING_RECIPES, DUNGEON_RETURN_PORTAL_POS,
+    PrisonState, SanctumBossSnapshot, SanctumSnapshot, SanctumState, TradeSession, TradeSideOffer,
+    ARENA_AEGIS_MAX_HP, ARENA_BOSS_ALTAR_POS, ARENA_RETURN_PORTAL_POS, ARENA_SPAWN_POS,
+    CLUBHOUSE_RETURN_PORTAL_POS, CLUBHOUSE_SPAWN_POS, CRAFTING_RECIPES, DUNGEON_RETURN_PORTAL_POS,
     DUNGEON_SPAWN_POS, ITEM_CATALOG, MAX_ITEM_STACK, MOUNT_CATALOG, PET_CATALOG,
-    PET_EGG_SHOP_PRICE, PLAZA_ARENA_PORTAL_POS, PLAZA_ARENA_RETURN_SPAWN_POS, PLAZA_PORTAL_POS,
-    PLAZA_RETURN_SPAWN_POS, PRISON_RELEASE_PORTAL_POS, PRISON_SPAWN_POS, PRISON_WORK_REWARD_COINS,
-    TRADE_ACTIVE_IDLE_TTL_MS, TRADE_INVITE_TTL_MS,
+    PET_EGG_SHOP_PRICE, PLAZA_ARENA_PORTAL_POS, PLAZA_ARENA_RETURN_SPAWN_POS,
+    PLAZA_CLUBHOUSE_PORTAL_POS, PLAZA_CLUBHOUSE_RETURN_SPAWN_POS, PLAZA_PORTAL_POS,
+    PLAZA_RETURN_SPAWN_POS, PLAZA_SANCTUM_PORTAL_POS, PLAZA_SANCTUM_RETURN_SPAWN_POS,
+    PRISON_RELEASE_PORTAL_POS, PRISON_SPAWN_POS, PRISON_WORK_REWARD_COINS,
+    SANCTUM_RETURN_PORTAL_POS, SANCTUM_SPAWN_POS, TRADE_ACTIVE_IDLE_TTL_MS, TRADE_INVITE_TTL_MS,
 };
 use crate::models::{
     block_occupied_cells, default_block_kind, default_starter_blocks, find_home_plot_def,
@@ -32,13 +35,14 @@ use crate::models::{
     HomePlotPublicView, HomePlotsFile, MachineDeviceRecord, ObbyLeaderboardsFile, ObbyRecord,
     PlayerEconomySnapshot, PlayerModerationSnapshot, PlayerRuntimeState, RunwayPublicSummary,
     RunwayState, SanitizedUser, SavedPosition, SkyWeatherPublicState, SkyWeatherState, UserAccount,
-    UsersConfigFile, VoxelBlock, RUNWAY_THEMES, SAFE_QUICK_CHAT_PHRASES, SKY_CYCLE_DURATION_MS,
+    UsersConfigFile, VoxelBlock, ALLOWED_PIXEL_STICKERS, RUNWAY_THEMES, SAFE_QUICK_CHAT_PHRASES,
+    SKY_CYCLE_DURATION_MS,
 };
 use crate::persistence::PersistenceStore;
 use crate::udp_wire::{
     assemble_s2c_world_state_chunks, assemble_s2c_world_state_scheduled_chunk,
-    encode_player_binary_entry, DecodedC2SState, MAX_SNAPSHOT_MTU_BYTES, ZONE_ARENA, ZONE_DUNGEON,
-    ZONE_PLAZA, ZONE_PRISON,
+    encode_player_binary_entry, DecodedC2SState, MAX_SNAPSHOT_MTU_BYTES, ZONE_ARENA,
+    ZONE_CLUBHOUSE, ZONE_DUNGEON, ZONE_PLAZA, ZONE_PRISON, ZONE_SANCTUM,
 };
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
@@ -214,6 +218,20 @@ pub enum UdpWorldEvent {
         actor_id: Option<String>,
         arena: ArenaSnapshot,
     },
+    SanctumBoss {
+        #[serde(rename = "serverTimeMs")]
+        server_time_ms: u64,
+        boss: SanctumBossSnapshot,
+    },
+    SanctumSync {
+        #[serde(rename = "stateSeq")]
+        state_seq: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        event: Option<String>,
+        #[serde(rename = "actorId", skip_serializing_if = "Option::is_none")]
+        actor_id: Option<String>,
+        sanctum: SanctumSnapshot,
+    },
     RayGunBeam {
         #[serde(rename = "stateSeq")]
         state_seq: u64,
@@ -380,6 +398,7 @@ pub struct WorldEngine {
     pub runway: RwLock<RunwayState>,
     pub dungeon: RwLock<DungeonState>,
     pub arena: RwLock<ArenaState>,
+    pub sanctum: RwLock<SanctumState>,
     pub prison: RwLock<PrisonState>,
     pub prison_work_cooldowns: RwLock<HashMap<String, u64>>,
     pub raygun_cooldowns: RwLock<HashMap<String, u64>>,
@@ -472,6 +491,7 @@ impl WorldEngine {
             runway: RwLock::new(RunwayState::default()),
             dungeon: RwLock::new(DungeonState::new()),
             arena: RwLock::new(ArenaState::new()),
+            sanctum: RwLock::new(SanctumState::new()),
             prison: RwLock::new(PrisonState::new()),
             prison_work_cooldowns: RwLock::new(HashMap::new()),
             raygun_cooldowns: RwLock::new(HashMap::new()),
@@ -515,6 +535,7 @@ impl WorldEngine {
                 if tick_counter.is_multiple_of(5) {
                     bg.tick_dungeon_if_occupied().await;
                     bg.tick_arena_if_occupied().await;
+                    bg.tick_sanctum_if_occupied().await;
                     bg.tick_prison_if_occupied().await;
                 }
                 if tick_counter.is_multiple_of(40) {
@@ -1747,6 +1768,7 @@ impl WorldEngine {
             let ar = self.arena.read().await;
             (ar.snapshot(), ar.status_for(&self_id))
         };
+        let sanctum_snapshot = self.sanctum.read().await.snapshot();
         let prison_snapshot = self.prison.read().await.snapshot();
         let economy_snapshot = found_user.economy_snapshot();
         let companions_snapshot = found_user.companions_snapshot();
@@ -1773,6 +1795,7 @@ impl WorldEngine {
             "dungeon": dungeon_snapshot,
             "arena": arena_snapshot,
             "arenaStatus": arena_status,
+            "sanctum": sanctum_snapshot,
             "prison": prison_snapshot,
             "players": other_players,
             "blocks": blocks_snapshot.blocks,
@@ -1846,6 +1869,7 @@ impl WorldEngine {
             let ar = self.arena.read().await;
             (ar.snapshot(), ar.status_for(self_id))
         };
+        let sanctum_snapshot = self.sanctum.read().await.snapshot();
         let prison_snapshot = self.prison.read().await.snapshot();
         let (
             world_name,
@@ -1901,6 +1925,7 @@ impl WorldEngine {
             "dungeon": dungeon_snapshot,
             "arena": arena_snapshot,
             "arenaStatus": arena_status,
+            "sanctum": sanctum_snapshot,
             "prison": prison_snapshot,
             "players": others,
             "blocks": blocks_snapshot.blocks,
@@ -2904,8 +2929,10 @@ impl WorldEngine {
                 );
             }
 
+            let is_allowed_sticker = ALLOWED_PIXEL_STICKERS.contains(&clean_text.as_str());
             if effective_chat_mode == "quick_only"
                 && !SAFE_QUICK_CHAT_PHRASES.contains(&clean_text.as_str())
+                && !is_allowed_sticker
             {
                 let blocked = BlockedChatEntry {
                     id: format!("{ts}-{:06x}", rand::random::<u32>() & 0xffffff),
@@ -2933,7 +2960,7 @@ impl WorldEngine {
                 );
             }
 
-            if filter_enabled {
+            if filter_enabled && !is_allowed_sticker {
                 if let Some(matched) = find_blocked_word(&clean_text, &blocked_words) {
                     let (
                         strike_num,
@@ -4125,13 +4152,53 @@ impl WorldEngine {
         }
     }
 
+    pub async fn tick_sanctum_if_occupied(&self) {
+        let sanctum_players: Vec<(String, f32, f32, f32)> = {
+            let map = self.players.read().await;
+            map.values()
+                .filter(|p| p.zone == ZONE_SANCTUM)
+                .map(|p| (p.id.clone(), p.x, p.y, p.z))
+                .collect()
+        };
+        if sanctum_players.is_empty() {
+            return;
+        }
+        let now = now_ms();
+        let (world_changed, boss_snap, maybe_snapshot) = {
+            let mut sc = self.sanctum.write().await;
+            let (changed, b_snap) = sc.tick(now, &sanctum_players);
+            let snap = if changed { Some(sc.snapshot()) } else { None };
+            (changed, b_snap, snap)
+        };
+        let _ = self.udp_event_tx.send(UdpWorldEvent::SanctumBoss {
+            server_time_ms: now,
+            boss: boss_snap,
+        });
+        if world_changed {
+            if let Some(sanctum) = maybe_snapshot {
+                let seq = self.next_state_seq();
+                let _ = self.udp_event_tx.send(UdpWorldEvent::SanctumSync {
+                    state_seq: seq,
+                    event: Some("tick".into()),
+                    actor_id: None,
+                    sanctum,
+                });
+            }
+        }
+    }
+
     pub async fn transition_player_zone(
         &self,
         self_id: &str,
         username: &str,
         target_zone: u8,
     ) -> Result<serde_json::Value, String> {
-        if target_zone != ZONE_PLAZA && target_zone != ZONE_DUNGEON && target_zone != ZONE_ARENA {
+        if target_zone != ZONE_PLAZA
+            && target_zone != ZONE_DUNGEON
+            && target_zone != ZONE_ARENA
+            && target_zone != ZONE_SANCTUM
+            && target_zone != ZONE_CLUBHOUSE
+        {
             return Err("Unknown world zone.".into());
         }
         let current_player = self
@@ -4200,9 +4267,15 @@ impl WorldEngine {
         let (nx, ny, nz) = match target_zone {
             ZONE_DUNGEON => DUNGEON_SPAWN_POS,
             ZONE_ARENA => ARENA_SPAWN_POS,
+            ZONE_SANCTUM => SANCTUM_SPAWN_POS,
+            ZONE_CLUBHOUSE => CLUBHOUSE_SPAWN_POS,
             _ => {
                 if current_player.zone == ZONE_ARENA {
                     PLAZA_ARENA_RETURN_SPAWN_POS
+                } else if current_player.zone == ZONE_SANCTUM {
+                    PLAZA_SANCTUM_RETURN_SPAWN_POS
+                } else if current_player.zone == ZONE_CLUBHOUSE {
+                    PLAZA_CLUBHOUSE_RETURN_SPAWN_POS
                 } else {
                     PLAZA_RETURN_SPAWN_POS
                 }
@@ -4246,6 +4319,7 @@ impl WorldEngine {
 
         let dungeon_snapshot = self.dungeon.read().await.snapshot();
         let arena_snapshot = self.arena.read().await.snapshot();
+        let sanctum_snapshot = self.sanctum.read().await.snapshot();
         let prison_snapshot = self.prison.read().await.snapshot();
         let response = serde_json::json!({
             "ok": true,
@@ -4271,6 +4345,26 @@ impl WorldEngine {
                 ARENA_RETURN_PORTAL_POS.1,
                 ARENA_RETURN_PORTAL_POS.2
             ],
+            "plazaSanctumPortalPos": [
+                PLAZA_SANCTUM_PORTAL_POS.0,
+                PLAZA_SANCTUM_PORTAL_POS.1,
+                PLAZA_SANCTUM_PORTAL_POS.2
+            ],
+            "sanctumReturnPortalPos": [
+                SANCTUM_RETURN_PORTAL_POS.0,
+                SANCTUM_RETURN_PORTAL_POS.1,
+                SANCTUM_RETURN_PORTAL_POS.2
+            ],
+            "plazaClubhousePortalPos": [
+                PLAZA_CLUBHOUSE_PORTAL_POS.0,
+                PLAZA_CLUBHOUSE_PORTAL_POS.1,
+                PLAZA_CLUBHOUSE_PORTAL_POS.2
+            ],
+            "clubhouseReturnPortalPos": [
+                CLUBHOUSE_RETURN_PORTAL_POS.0,
+                CLUBHOUSE_RETURN_PORTAL_POS.1,
+                CLUBHOUSE_RETURN_PORTAL_POS.2
+            ],
             "prisonReleasePortalPos": [
                 PRISON_RELEASE_PORTAL_POS.0,
                 PRISON_RELEASE_PORTAL_POS.1,
@@ -4279,6 +4373,7 @@ impl WorldEngine {
             "dungeon": dungeon_snapshot,
             "arena": arena_snapshot,
             "arenaStatus": arena_status,
+            "sanctum": sanctum_snapshot,
             "prison": prison_snapshot,
             "moderation": mod_snapshot,
         });
@@ -4480,25 +4575,33 @@ impl WorldEngine {
             };
             (p.zone, p.x, p.y, p.z)
         };
-        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA {
-            return Err("Enter the Crystal Cavern or Shadow Rift Portal first!".into());
+        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA && p_zone != ZONE_SANCTUM {
+            return Err(
+                "Enter the Crystal Cavern, Shadow Rift, or Sanctum Raid Portal first!".into(),
+            );
         }
         if p_zone == ZONE_ARENA && !self.arena.read().await.status_for(self_id).alive {
             return Err("💀 You were defeated! Click Respawn at Sanctuary first!".into());
         }
 
-        let (node_kind, nx, ny, nz, node_available) = if p_zone == ZONE_ARENA {
+        let (node_kind, nx, ny, nz, node_available, boss_defeated_now) = if p_zone == ZONE_ARENA {
             let ar = self.arena.read().await;
             let Some(n) = ar.nodes.iter().find(|n| n.id == node_id) else {
                 return Err("Crystal vein or chest not found.".into());
             };
-            (n.kind.clone(), n.x, n.y, n.z, n.available)
+            (n.kind.clone(), n.x, n.y, n.z, n.available, false)
+        } else if p_zone == ZONE_SANCTUM {
+            let sc = self.sanctum.read().await;
+            let Some(n) = sc.nodes.iter().find(|n| n.id == node_id) else {
+                return Err("Crystal vein or chest not found.".into());
+            };
+            (n.kind.clone(), n.x, n.y, n.z, n.available, !sc.boss.active)
         } else {
             let dg = self.dungeon.read().await;
             let Some(n) = dg.nodes.iter().find(|n| n.id == node_id) else {
                 return Err("Crystal vein or chest not found.".into());
             };
-            (n.kind.clone(), n.x, n.y, n.z, n.available)
+            (n.kind.clone(), n.x, n.y, n.z, n.available, false)
         };
 
         if !node_available {
@@ -4509,7 +4612,9 @@ impl WorldEngine {
             return Err("Walk a little closer to harvest or open it!".into());
         }
 
-        let consumed_key = if node_kind == "golden_chest" {
+        let needs_key =
+            node_kind == "golden_chest" || (node_kind == "triumph_chest" && !boss_defeated_now);
+        let consumed_key = if needs_key {
             let mut cfg = self.users_cfg.write().await;
             let Some(user) = cfg
                 .users
@@ -4519,6 +4624,11 @@ impl WorldEngine {
                 return Err("Account not found.".into());
             };
             if !remove_inventory_item(&mut user.inventory, "dungeon_key", 1) {
+                if node_kind == "triumph_chest" {
+                    return Err(
+                        "Defeat the Starlight Crystal Guardian Boss first (or bring a Skeleton Vault Key 🗝️) to unlock the Triumph Vault!".into(),
+                    );
+                }
                 return Err(
                     "Locked Golden Vault! Farm or trade for a Skeleton Vault Key 🗝️ first.".into(),
                 );
@@ -4529,6 +4639,68 @@ impl WorldEngine {
         };
 
         let now = now_ms();
+        if p_zone == ZONE_SANCTUM {
+            let outcome = {
+                let mut sc = self.sanctum.write().await;
+                let Some(idx) = sc.nodes.iter().position(|n| n.id == node_id) else {
+                    return Err("Node disappeared.".into());
+                };
+                if !sc.nodes[idx].available {
+                    None
+                } else {
+                    let cd = sc.nodes[idx].cooldown_ms;
+                    let kind = sc.nodes[idx].kind.clone();
+                    let drop_x = sc.nodes[idx].x;
+                    let drop_y = sc.nodes[idx].y + 0.35;
+                    let drop_z = sc.nodes[idx].z + 0.85;
+                    sc.nodes[idx].available = false;
+                    sc.nodes[idx].ready_at_ms = now + cd;
+
+                    let (coins, item_opt, qty) = match kind.as_str() {
+                        "golden_chest" | "triumph_chest" => roll_golden_chest_loot(),
+                        "wooden_chest" => roll_wooden_chest_loot(),
+                        _ => roll_crystal_loot(),
+                    };
+                    let drop = sc.spawn_drop([drop_x, drop_y, drop_z], coins, item_opt, qty, now);
+                    let snap = sc.snapshot();
+                    Some((drop, snap))
+                }
+            };
+
+            let Some((spawned_drop, sanctum_snap)) = outcome else {
+                if consumed_key {
+                    let mut cfg = self.users_cfg.write().await;
+                    if let Some(user) = cfg
+                        .users
+                        .iter_mut()
+                        .find(|u| u.username.eq_ignore_ascii_case(username))
+                    {
+                        add_inventory_item(&mut user.inventory, "dungeon_key", 1);
+                    }
+                }
+                return Err("Another adventurer just opened that chest!".into());
+            };
+
+            if consumed_key {
+                self.persist_users_async().await;
+                self.send_economy_update(self_id, username, "used_dungeon_key")
+                    .await;
+            }
+
+            let seq = self.next_state_seq();
+            let _ = self.udp_event_tx.send(UdpWorldEvent::SanctumSync {
+                state_seq: seq,
+                event: Some(format!("node:{node_id}")),
+                actor_id: Some(self_id.to_string()),
+                sanctum: sanctum_snap.clone(),
+            });
+
+            return Ok(serde_json::json!({
+                "ok": true,
+                "drop": spawned_drop,
+                "sanctum": sanctum_snap,
+            }));
+        }
         if p_zone == ZONE_ARENA {
             let outcome = {
                 let mut ar = self.arena.write().await;
@@ -4667,8 +4839,10 @@ impl WorldEngine {
             };
             (p.zone, p.x, p.y, p.z, p.user.username.clone())
         };
-        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA {
-            return Err("Enter the Crystal Cavern or Shadow Rift Portal first!".into());
+        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA && p_zone != ZONE_SANCTUM {
+            return Err(
+                "Enter the Crystal Cavern, Shadow Rift, or Sanctum Raid Portal first!".into(),
+            );
         }
         if p_zone == ZONE_ARENA && !self.arena.read().await.status_for(self_id).alive {
             return Err("💀 You were defeated! Click Respawn at Sanctuary first!".into());
@@ -4748,6 +4922,79 @@ impl WorldEngine {
         };
 
         let now = now_ms();
+        if p_zone == ZONE_SANCTUM {
+            if mob_id != "crystal_guardian" && mob_id != "sanctum_boss" && mob_id != "boss" {
+                return Err("Target the Starlight Crystal Guardian inside the Boss Hall!".into());
+            }
+            let (boss_snap, defeated_contributors, boss_center) = {
+                let mut sc = self.sanctum.write().await;
+                if !sc.boss.active {
+                    return Err("The Starlight Crystal Guardian is recovering from defeat!".into());
+                }
+                let bx = sc.boss.x;
+                let by = sc.boss.y;
+                let bz = sc.boss.z;
+                let dist = ((px - bx).powi(2) + (py - by).powi(2) + (pz - bz).powi(2)).sqrt();
+                if dist > max_reach + 3.2 {
+                    return Err(
+                        "Step into the Crystal Boss Hall closer to the Starlight Guardian to strike!"
+                            .into(),
+                    );
+                }
+                let (snap, def_list) = sc.attack_boss(&username, u16::from(total_dmg), now)?;
+                (snap, def_list, [bx, by + 1.6, bz])
+            };
+
+            if let Some(style) = beam_style {
+                let beam_seq = self.next_state_seq();
+                let _ = self.udp_event_tx.send(UdpWorldEvent::RayGunBeam {
+                    state_seq: beam_seq,
+                    actor_id: self_id.to_string(),
+                    zone: ZONE_SANCTUM,
+                    from: [px, py + 1.05, pz],
+                    to: boss_center,
+                    hit_mob_id: Some("crystal_guardian".into()),
+                    style: Some(style.to_string()),
+                });
+            }
+
+            let personal_rewards = if let Some(contributors) = defeated_contributors {
+                let rewards = self.distribute_boss_rewards(&contributors, false).await;
+                let _ = self
+                    .broadcast_system_chat_notice(
+                        "⚔️✨ The Starlight Crystal Guardian has been defeated in the Sanctum Hall! The North Triumph Vault is unlocked!"
+                            .into(),
+                    )
+                    .await;
+                Some(rewards)
+            } else {
+                None
+            };
+
+            let sanctum_snap = self.sanctum.read().await.snapshot();
+            let seq = self.next_state_seq();
+            let _ = self.udp_event_tx.send(UdpWorldEvent::SanctumSync {
+                state_seq: seq,
+                event: Some(if personal_rewards.is_some() {
+                    "boss_defeated".into()
+                } else {
+                    "boss_hit".into()
+                }),
+                actor_id: Some(self_id.to_string()),
+                sanctum: sanctum_snap.clone(),
+            });
+
+            return Ok(serde_json::json!({
+                "ok": true,
+                "mode": mode,
+                "damage": total_dmg,
+                "defeated": personal_rewards.is_some(),
+                "boss": boss_snap,
+                "bossRewards": personal_rewards,
+                "sanctum": sanctum_snap,
+            }));
+        }
+
         if p_zone == ZONE_ARENA {
             // Co-Op Obsidian Dragon Boss target (`mob_id == "obsidian_dragon"` or `"boss"`)
             if mob_id == "obsidian_dragon" || mob_id == "boss" {
@@ -5102,9 +5349,10 @@ impl WorldEngine {
             };
             (p.zone, p.x, p.y, p.z)
         };
-        if p_zone != ZONE_PLAZA {
+        if p_zone != ZONE_PLAZA && p_zone != ZONE_CLUBHOUSE {
             return Err(
-                "Plaza Laser Light-Show beams can only be fired in Starlight Plaza!".into(),
+                "Laser Light-Show beams can only be fired in Starlight Plaza or the Arcade Clubhouse!"
+                    .into(),
             );
         }
 
@@ -5184,7 +5432,7 @@ impl WorldEngine {
         let _ = self.udp_event_tx.send(UdpWorldEvent::RayGunBeam {
             state_seq: seq,
             actor_id: self_id.to_string(),
-            zone: ZONE_PLAZA,
+            zone: p_zone,
             from,
             to,
             hit_mob_id: None,
@@ -5213,9 +5461,9 @@ impl WorldEngine {
             };
             (p.zone, p.x, p.y, p.z, p.user.equipped_pet.clone())
         };
-        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA {
+        if p_zone != ZONE_DUNGEON && p_zone != ZONE_ARENA && p_zone != ZONE_SANCTUM {
             return Err(
-                "You must be inside the Crystal Cavern or Shadow Rift to pick up loot drops."
+                "You must be inside Crystal Cavern, Shadow Rift, or Sanctum Raid to pick up loot drops."
                     .into(),
             );
         }
@@ -5230,7 +5478,7 @@ impl WorldEngine {
             .unwrap_or((0.0, 0));
         let pickup_reach = 6.0 + magnet_bonus;
 
-        let (mut picked, dungeon_snap, arena_snap) = if p_zone == ZONE_ARENA {
+        let (mut picked, dungeon_snap, arena_snap, sanctum_snap) = if p_zone == ZONE_ARENA {
             let mut ar = self.arena.write().await;
             let Some(idx) = ar.drops.iter().position(|d| d.id == drop_id) else {
                 return Err("Loot orb already collected!".into());
@@ -5241,7 +5489,19 @@ impl WorldEngine {
                 return Err("Walk closer to scoop up that loot!".into());
             }
             let removed = ar.drops.remove(idx);
-            (removed, None, Some(ar.snapshot()))
+            (removed, None, Some(ar.snapshot()), None)
+        } else if p_zone == ZONE_SANCTUM {
+            let mut sc = self.sanctum.write().await;
+            let Some(idx) = sc.drops.iter().position(|d| d.id == drop_id) else {
+                return Err("Loot orb already collected!".into());
+            };
+            let d = &sc.drops[idx];
+            let dist = ((px - d.x).powi(2) + (py - d.y).powi(2) + (pz - d.z).powi(2)).sqrt();
+            if dist > pickup_reach {
+                return Err("Walk closer to scoop up that loot!".into());
+            }
+            let removed = sc.drops.remove(idx);
+            (removed, None, None, Some(sc.snapshot()))
         } else {
             let mut dg = self.dungeon.write().await;
             let Some(idx) = dg.drops.iter().position(|d| d.id == drop_id) else {
@@ -5253,7 +5513,7 @@ impl WorldEngine {
                 return Err("Walk closer to scoop up that loot!".into());
             }
             let removed = dg.drops.remove(idx);
-            (removed, Some(dg.snapshot()), None)
+            (removed, Some(dg.snapshot()), None, None)
         };
 
         if picked.coins > 0 && coin_bonus_pct > 0 {
@@ -5301,6 +5561,21 @@ impl WorldEngine {
                 "picked": picked,
                 "economy": econ,
                 "arena": arena,
+            }));
+        }
+
+        if let Some(sanctum) = sanctum_snap {
+            let _ = self.udp_event_tx.send(UdpWorldEvent::SanctumSync {
+                state_seq: seq,
+                event: Some(format!("pickup:{drop_id}")),
+                actor_id: Some(self_id.to_string()),
+                sanctum: sanctum.clone(),
+            });
+            return Ok(serde_json::json!({
+                "ok": true,
+                "picked": picked,
+                "economy": econ,
+                "sanctum": sanctum,
             }));
         }
 

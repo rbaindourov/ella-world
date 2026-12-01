@@ -26,7 +26,11 @@ func _initialize() -> void:
 	for glb_path in [
 		"res://assets/models/ella_dti_wardrobe.glb",
 		"res://assets/models/ella_world_environment.glb",
-		"res://assets/models/ella_world_props_loot.glb"
+		"res://assets/models/ella_world_props_loot.glb",
+		"res://assets/models/ella_studio_relics.glb",
+		"res://assets/models/crystal_cavern_arena.glb",
+		"res://assets/models/starlight_crystal_guardian.glb",
+		"res://assets/models/starlight_arcade_clubhouse.glb"
 	]:
 		var exists := ResourceLoader.exists(glb_path)
 		_assert_true(exists, "Shared GLB exists: " + glb_path)
@@ -151,6 +155,12 @@ func _initialize() -> void:
 				]
 			})
 			_assert_true(wc.boss_shockwave_pool.size() >= 2 and wc.boss_shockwave_pool[0].visible and wc.boss_shockwave_pool[1].visible, "Multi-ring Obsidian Dragon shockwaves render from ArenaBossSnapshot.shockwaves")
+			_assert_true(wc.sanctum_root != null and wc.clubhouse_root != null, "WorldController spawns Starlight Sanctum (zone 4) and Arcade Clubhouse (zone 5) 3D roots")
+			wc._set_zone_visibility(WorldController.ZONE_SANCTUM)
+			_assert_true(wc.sanctum_root.visible and not wc.plaza_root.visible, "ZONE_SANCTUM visibility toggle isolates Sanctum root")
+			wc._set_zone_visibility(WorldController.ZONE_CLUBHOUSE)
+			_assert_true(wc.clubhouse_root.visible and not wc.sanctum_root.visible, "ZONE_CLUBHOUSE visibility toggle isolates Arcade Clubhouse root")
+			wc._set_zone_visibility(WorldController.ZONE_PLAZA)
 			_assert_true(main_inst.auth_privacy_btn != null and main_inst.auth_delete_account_btn != null, "MainApp auth screen exposes Privacy Policy and Account Deletion actions")
 			_assert_true(main_inst.self_delete_pw_edit != null and main_inst.self_delete_btn != null, "MainApp world menu exposes in-app Self-Service Account Deletion controls")
 		main_inst.queue_free()

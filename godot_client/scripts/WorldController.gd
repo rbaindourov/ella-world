@@ -21,11 +21,17 @@ const ZONE_PLAZA: int = 0
 const ZONE_DUNGEON: int = 1
 const ZONE_PRISON: int = 2
 const ZONE_ARENA: int = 3
+const ZONE_SANCTUM: int = 4
+const ZONE_CLUBHOUSE: int = 5
 
 const PLAZA_PORTAL_POS := Vector3(18.0, 0.0, 16.0)
 const DUNGEON_RETURN_POS := Vector3(0.0, 0.0, 28.0)
 const PLAZA_ARENA_PORTAL_POS := Vector3(-22.0, 0.0, 28.0)
 const ARENA_RETURN_POS := Vector3(0.0, 0.0, 30.0)
+const PLAZA_SANCTUM_PORTAL_POS := Vector3(22.0, 0.0, -18.0)
+const SANCTUM_RETURN_POS := Vector3(0.0, 0.0, 4.2)
+const PLAZA_CLUBHOUSE_PORTAL_POS := Vector3(-18.0, 0.0, 14.0)
+const CLUBHOUSE_RETURN_POS := Vector3(0.0, 0.0, 4.6)
 const PRISON_RELEASE_POS := Vector3(0.0, 0.0, 11.5)
 const BOSS_ALTAR_POS := Vector3(0.0, 0.0, -24.5)
 const CRAFTING_BENCH_POS := Vector3(12.5, 0.0, 6.5)
@@ -84,6 +90,8 @@ var plaza_root: Node3D = null
 var dungeon_root: Node3D = null
 var prison_root: Node3D = null
 var arena_root: Node3D = null
+var sanctum_root: Node3D = null
+var clubhouse_root: Node3D = null
 var voxels_root: Node3D = null
 var dynamic_entities_root: Node3D = null
 var sky_shards_root: Node3D = null
@@ -94,7 +102,7 @@ var _prop_templates: Dictionary = {}
 var wormhole_shader: Shader = null
 var obby_textures: Dictionary = {}
 
-var colliders_by_zone: Dictionary = {0: [], 1: [], 2: [], 3: []}
+var colliders_by_zone: Dictionary = {0: [], 1: [], 2: [], 3: [], 4: [], 5: []}
 var moving_platforms: Array = []
 var blinking_platforms: Array = []
 var jump_pads: Array = []
@@ -170,6 +178,8 @@ func _ready() -> void:
 	_build_dungeon_zone()
 	_build_prison_zone()
 	_build_arena_zone()
+	_build_sanctum_zone()
+	_build_clubhouse_zone()
 	_spawn_local_avatar()
 	_set_zone_visibility(ZONE_PLAZA)
 
@@ -269,6 +279,10 @@ func _build_zone_roots() -> void:
 	prison_root.name = "PrisonZone"
 	arena_root = Node3D.new()
 	arena_root.name = "ArenaZone"
+	sanctum_root = Node3D.new()
+	sanctum_root.name = "SanctumZone"
+	clubhouse_root = Node3D.new()
+	clubhouse_root.name = "ClubhouseZone"
 	voxels_root = Node3D.new()
 	voxels_root.name = "SavedVoxels"
 	dynamic_entities_root = Node3D.new()
@@ -285,6 +299,8 @@ func _build_zone_roots() -> void:
 	add_child(dungeon_root)
 	add_child(prison_root)
 	add_child(arena_root)
+	add_child(sanctum_root)
+	add_child(clubhouse_root)
 	add_child(dynamic_entities_root)
 
 func _spawn_local_avatar() -> void:
@@ -444,9 +460,11 @@ func _build_plaza_zone() -> void:
 	craft_lbl.outline_size = 8
 	plaza_root.add_child(craft_lbl)
 
-	# Stargate Portals (Crystal Cavern & Shadow Rift Arena)
+	# Stargate Portals (Crystal Cavern, Shadow Rift Arena, Starlight Sanctum & Arcade Clubhouse)
 	_create_stargate(plaza_root, PLAZA_PORTAL_POS, "🌀 STARGATE — CRYSTAL CAVERN", "Step In or Tap ⚡ • Mine Gems & Coins!", "#38bdf8", "#6366f1")
 	_create_stargate(plaza_root, PLAZA_ARENA_PORTAL_POS, "⚔️ SHADOW RIFT — MORTAL ARENA", "Step In or Tap ⚡ • Battle Monsters & Dragon Boss!", "#ef4444", "#f97316")
+	_create_stargate(plaza_root, PLAZA_SANCTUM_PORTAL_POS, "🔮 STARLIGHT SANCTUM — RAID", "Step In or Tap ⚡ • 5-Room Guardian Raid!", "#a855f7", "#38bdf8")
+	_create_stargate(plaza_root, PLAZA_CLUBHOUSE_PORTAL_POS, "🕹️ STARLIGHT ARCADE CLUBHOUSE", "Step In or Tap ⚡ • Pixel Arcade & Detective HQ!", "#f472b6", "#38bdf8")
 
 	# 6 Claimable Home Plots & 3D Mailboxes
 	for pdef in HOME_PLOTS_STATIC:
@@ -662,6 +680,30 @@ func _build_arena_zone() -> void:
 	altar_lbl.text = "🐉 OBSIDIAN DRAGON ALTAR\nTap ⚡ Action to Summon World Boss!"
 	arena_root.add_child(altar_lbl)
 
+func _build_sanctum_zone() -> void:
+	_add_platform(ZONE_SANCTUM, sanctum_root, {"x": 0, "y": -0.5, "z": -16.0, "w": 42, "h": 1.0, "d": 56, "color": "#1e1b4b"})
+	_add_platform(ZONE_SANCTUM, sanctum_root, {"x": 0, "y": 0.75, "z": -42.0, "w": 12, "h": 1.5, "d": 10, "color": "#3b0764", "emissive": "#a855f7"})
+	if ResourceLoader.exists("res://assets/models/crystal_cavern_arena.glb"):
+		var sanctum_ps := load("res://assets/models/crystal_cavern_arena.glb") as PackedScene
+		if sanctum_ps != null:
+			sanctum_root.add_child(sanctum_ps.instantiate())
+	if ResourceLoader.exists("res://assets/models/starlight_crystal_guardian.glb"):
+		var guard_ps := load("res://assets/models/starlight_crystal_guardian.glb") as PackedScene
+		if guard_ps != null:
+			var guard_inst := guard_ps.instantiate() as Node3D
+			if guard_inst != null:
+				guard_inst.position = Vector3(0.0, 1.5, -42.0)
+				sanctum_root.add_child(guard_inst)
+	_create_stargate(sanctum_root, SANCTUM_RETURN_POS, "🌟 STARLIGHT PLAZA", "Return to Starlight Plaza", "#38bdf8", "#f472b6")
+
+func _build_clubhouse_zone() -> void:
+	_add_platform(ZONE_CLUBHOUSE, clubhouse_root, {"x": 0, "y": -0.5, "z": 0.0, "w": 36, "h": 1.0, "d": 18, "color": "#1e293b"})
+	if ResourceLoader.exists("res://assets/models/starlight_arcade_clubhouse.glb"):
+		var club_ps := load("res://assets/models/starlight_arcade_clubhouse.glb") as PackedScene
+		if club_ps != null:
+			clubhouse_root.add_child(club_ps.instantiate())
+	_create_stargate(clubhouse_root, CLUBHOUSE_RETURN_POS, "🌟 STARLIGHT PLAZA", "Return to Starlight Plaza", "#f472b6", "#38bdf8")
+
 func queue_jump() -> void:
 	jump_queued = true
 
@@ -759,6 +801,12 @@ func trigger_context_action() -> void:
 		if net != null and player_pos.distance_to(PLAZA_ARENA_PORTAL_POS) < 3.6:
 			net.send_game_command({"type": "zone_portal", "zone": ZONE_ARENA})
 			return
+		if net != null and player_pos.distance_to(PLAZA_SANCTUM_PORTAL_POS) < 3.6:
+			net.send_game_command({"type": "zone_portal", "zone": ZONE_SANCTUM})
+			return
+		if net != null and player_pos.distance_to(PLAZA_CLUBHOUSE_PORTAL_POS) < 3.6:
+			net.send_game_command({"type": "zone_portal", "zone": ZONE_CLUBHOUSE})
+			return
 		if build_mode:
 			_place_or_remove_block_in_front()
 			return
@@ -815,6 +863,15 @@ func trigger_context_action() -> void:
 		var best_node := _nearest_dict_target(dungeon_nodes, 5.2)
 		if not best_node.is_empty():
 			net.send_game_command({"type": "dungeon_interact", "nodeId": best_node})
+			return
+	elif active_zone == ZONE_SANCTUM and net != null:
+		if player_pos.distance_to(SANCTUM_RETURN_POS) < 3.8:
+			net.send_game_command({"type": "zone_portal", "zone": ZONE_PLAZA})
+			return
+		net.send_game_command({"type": "dungeon_attack", "mobId": "crystal_guardian", "mode": "blast"})
+	elif active_zone == ZONE_CLUBHOUSE and net != null:
+		if player_pos.distance_to(CLUBHOUSE_RETURN_POS) < 3.8:
+			net.send_game_command({"type": "zone_portal", "zone": ZONE_PLAZA})
 			return
 	elif active_zone == ZONE_ARENA and net != null:
 		if player_pos.distance_to(ARENA_RETURN_POS) < 3.8:
@@ -1483,10 +1540,18 @@ func _set_zone_visibility(zone: int) -> void:
 	dungeon_root.visible = (zone == ZONE_DUNGEON)
 	prison_root.visible = (zone == ZONE_PRISON)
 	arena_root.visible = (zone == ZONE_ARENA)
+	if sanctum_root != null:
+		sanctum_root.visible = (zone == ZONE_SANCTUM)
+	if clubhouse_root != null:
+		clubhouse_root.visible = (zone == ZONE_CLUBHOUSE)
 	if world_env != null and world_env.environment != null:
 		match zone:
 			ZONE_DUNGEON:
 				world_env.environment.background_color = Color("#0f0a24")
+			ZONE_SANCTUM:
+				world_env.environment.background_color = Color("#09071d")
+			ZONE_CLUBHOUSE:
+				world_env.environment.background_color = Color("#131129")
 			ZONE_ARENA:
 				world_env.environment.background_color = Color("#2a0808")
 			ZONE_PRISON:

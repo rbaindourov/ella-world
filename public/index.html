@@ -379,6 +379,12 @@
           <button type="button" id="warp-dungeon-btn" class="hud-chip-btn dungeon-chip" title="Enter or Exit the Crystal Cavern Dungeon! (Shortcut: G)">
             🌀 Dungeon
           </button>
+          <button type="button" id="warp-sanctum-btn" class="hud-chip-btn sanctum-chip" title="Enter or Exit the 5-Room Starlight Sanctum Raid Boss Hall! (Shortcut: Y)">
+            💎 Sanctum Raid
+          </button>
+          <button type="button" id="warp-clubhouse-btn" class="hud-chip-btn clubhouse-chip" title="Enter or Exit the Cozy Starlight Arcade &amp; Forensics Clubhouse! (Shortcut: J)">
+            🕹️ Arcade Club
+          </button>
           <button type="button" id="warp-arena-btn" class="hud-chip-btn arena-chip" title="Enter or Exit the Shadow Rift Mortal Arena! Watch your HP &amp; Lava! (Shortcut: K)">
             ⚔️ Shadow Rift
           </button>
@@ -533,6 +539,23 @@
       <span id="arena-status-sr" class="visually-hidden" role="status" aria-live="polite"></span>
     </section>
 
+    <!-- Starlight Sanctum 5-Room Raid Boss Banner (Shown in ZONE_SANCTUM; modern-web-guidance: progress) -->
+    <section id="sanctum-hud-banner" class="arena-hud-banner sanctum-hud-banner" hidden aria-label="Starlight Sanctum Raid Boss Status">
+      <div class="arena-hud-top">
+        <span class="arena-badge sanctum-badge">💎 STARLIGHT SANCTUM RAID</span>
+        <span id="sanctum-vault-pill" class="sanctum-vault-pill">🔒 North Triumph Vault Sealed</span>
+      </div>
+      <div id="sanctum-boss-row" class="arena-hp-row">
+        <label for="sanctum-boss-bar" class="arena-hp-label sanctum-boss-label">💎 Crystal Guardian</label>
+        <progress id="sanctum-boss-bar" class="arena-hp-progress is-sanctum-boss-bar" max="36" value="36"></progress>
+        <span id="sanctum-boss-hp-text" class="arena-hp-text">36 / 36 HP</span>
+      </div>
+      <p id="sanctum-hud-sub" class="arena-hud-sub">
+        Explore West &amp; East Galleries, then team up in the Boss Hall — jump over cyan shockwaves to unlock the North Triumph Vault!
+      </p>
+      <span id="sanctum-status-sr" class="visually-hidden" role="status" aria-live="polite"></span>
+    </section>
+
     <!-- Shadow Rift Defeat & Respawn Overlay (Shown when HP reaches 0 in ZONE_ARENA) -->
     <section id="arena-death-overlay" class="arena-death-overlay" hidden aria-labelledby="arena-death-title">
       <div class="arena-death-card">
@@ -671,12 +694,70 @@
       <div class="quick-reactions" aria-label="Quick Emoji Chat">
         <button type="button" class="reaction-btn" data-react="⭐⭐⭐⭐⭐ 5 STARS! Slay!!">⭐ 5 Stars!</button>
         <button type="button" class="reaction-btn" data-react="💃 Meet me at the Fashion Runway!">💃 Runway!</button>
+        <button type="button" class="reaction-btn" data-react="🕹️ Meet me at the Starlight Arcade Clubhouse!">🕹️ Arcade!</button>
+        <button type="button" class="reaction-btn" data-react="⚔️ Team up for the Crystal Guardian Boss!">💎 Raid Boss!</button>
         <button type="button" class="reaction-btn" data-react="🎉 Let's race the Sky Obby!">🏃‍♀️ Obby!</button>
         <button type="button" class="reaction-btn" data-react="👗 Check out my new Glam Closet look!">👗 New Fit!</button>
         <button type="button" class="reaction-btn" data-react="💎 Let's explore Crystal Cavern!">💎 Cavern!</button>
-        <button type="button" class="reaction-btn" data-react="🙏 Sorry! Working hard!">🙏 Sorry!</button>
-        <button type="button" class="reaction-btn" data-react="👍 Good game!">👍 GG!</button>
         <button type="button" class="reaction-btn" data-react="👋 Hi besties!!">👋 Hi!</button>
+      </div>
+      <!-- Neural-Net Retro Pixel Sticker Picker & WCAG 2.2.2 Motion Control (modern-web-guidance: menu + motion) -->
+      <div class="chat-sticker-bar">
+        <button
+          type="button"
+          id="chat-sticker-trigger"
+          class="hud-chip-btn sticker-trigger-btn"
+          commandfor="chat-sticker-menu"
+          command="toggle-popover"
+          aria-haspopup="menu"
+          aria-expanded="false"
+        >
+          👾 Pixel Stickers
+        </button>
+        <div id="chat-sticker-menu" class="chat-sticker-popover" popover="auto">
+          <div
+            id="chat-sticker-list"
+            class="chat-sticker-grid"
+            focusgroup="menu nomemory"
+            aria-labelledby="chat-sticker-trigger"
+          >
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:wizard_cat_spell]" focusgroupstart>
+              <span class="pixel-art-sprite pixel-id-wizard_cat_spell" aria-hidden="true"></span>
+              <span>Wizard Cat</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:emerald_dragon_flap]">
+              <span class="pixel-art-sprite pixel-id-emerald_dragon_flap" aria-hidden="true"></span>
+              <span>Emerald Dragon</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:crystal_guardian_smash]">
+              <span class="pixel-art-sprite pixel-id-crystal_guardian_smash" aria-hidden="true"></span>
+              <span>Guardian Smash</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:cyber_helmet_spin]">
+              <span class="pixel-art-sprite pixel-id-cyber_helmet_spin" aria-hidden="true"></span>
+              <span>Tech-49 Visor</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:obsidian_crown_spin]">
+              <span class="pixel-art-sprite pixel-id-obsidian_crown_spin" aria-hidden="true"></span>
+              <span>Obsidian Crown</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:starlight_coin_spin]">
+              <span class="pixel-art-sprite pixel-id-starlight_coin_spin" aria-hidden="true"></span>
+              <span>Starlight Coin</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:arcane_potion_bubble]">
+              <span class="pixel-art-sprite pixel-id-arcane_potion_bubble" aria-hidden="true"></span>
+              <span>Arcane Potion</span>
+            </button>
+            <button type="button" class="sticker-menu-item" data-sticker-token="[sticker:swiftness_potion_glow]">
+              <span class="pixel-art-sprite pixel-id-swiftness_potion_glow" aria-hidden="true"></span>
+              <span>Swiftness Fizz</span>
+            </button>
+          </div>
+        </div>
+        <button type="button" id="toggle-pixel-motion-btn" class="hud-chip-btn pixel-motion-btn" data-pixel-motion-toggle>
+          ⏸️ Pause Pixel Motion
+        </button>
       </div>
       <form id="chat-form" class="chat-form">
         <label for="chat-input" class="visually-hidden">Chat Message</label>
@@ -1280,7 +1361,8 @@
           <li><strong>Timed DTI Fashion Show:</strong> Click <strong>🎬 Start Show!</strong> at the Runway (<kbd>F</kbd>) for an opt-in 45s Dress-Up countdown, automatic spotlight catwalk, 1–5★ voting, friendly AI Judges, and 1st/2nd/3rd Podium Coin prizes!</li>
           <li><strong>Obby Speedrun Gates &amp; Best Times:</strong> Cross the glowing Start Gate at Sky Obby (<kbd>R</kbd>) or Pro Obby (<kbd>T</kbd>) on foot to race the clock and claim a spot on the persistent <strong>⏱️ Top 5 Best-Time Boards</strong>!</li>
           <li><strong>Sky Cycle, Meteor Showers &amp; Co-Op Dragon Boss:</strong> Watch Starlight Plaza cycle through Sunny Day, Cotton-Candy Sunset &amp; Aurora Night (catch <strong>🌠 Falling Stars</strong> during Meteor Showers!), and cross Shadow Rift (<kbd>K</kbd>) to the North Island Altar to summon the <strong>🐉 Obsidian Rift Dragon</strong> — jump over its Shockwave Rings for personal treasure &amp; Pet Eggs!</li>
-          <li><strong>Crystal Cavern Dungeon:</strong> Step into the glowing portal in East Plaza or press <kbd>G</kbd> (<strong>🌀 Dungeon</strong>) to farm Coins, mine Crystal Veins (<kbd>E</kbd>), open Wooden &amp; Golden Vault Chests, and Jump-Stomp or Sparkle-Blast (<kbd>E</kbd>) Shadow Slimes &amp; Crystal Bats!</li>
+          <li><strong>Crystal Cavern &amp; 5-Room Starlight Sanctum Raid:</strong> Press <kbd>G</kbd> (<strong>🌀 Dungeon</strong>) to farm Coins &amp; Gems, or press <kbd>Y</kbd> (<strong>💎 Sanctum Raid</strong>) to explore the 5-Room Sanctum Galleries and defeat the rigged <strong>Starlight Crystal Guardian</strong> to unlock the North Triumph Vault!</li>
+          <li><strong>Cozy Arcade &amp; Forensics Clubhouse + Pixel Stickers:</strong> Press <kbd>J</kbd> (<strong>🕹️ Arcade Club</strong>) to chill in the Cocoa Lounge, sit at <strong>Ella's Forensics HQ</strong> desk, play 6 live 3D Neural-Pixel Arcade Cabinets (<kbd>E</kbd>), or send <strong>👾 Pixel Stickers</strong> above your head in chat (with instant <strong>⏸️ Pause Pixel Motion</strong> support)!</li>
           <li><strong>Backpack &amp; Live Friend Trading:</strong> Press <kbd>I</kbd> (<strong>🎒 Backpack</strong>) to drink potions, hatch eggs, or inspect rare relics, and click <strong>🤝 Trade</strong> next to any online friend to swap items &amp; coins!</li>
           <li><strong>Glam Salon Closet:</strong> Press <kbd>C</kbd> or click <strong>👗 Glam Closet</strong> to mix &amp; match Ella Forensics characters, hairstyles, satin/glitter gowns, and dungeon-exclusive Crowns, Blades, Wands &amp; Prism Wings!</li>
           <li><strong>Fullscreen HUD &amp; Controls:</strong> Press <kbd>\</kbd> or click <strong>🎛️ Controls</strong> in the top-right to switch between clean Fullscreen HUD (just Chat) and Controls Mode with per-panel toggles.</li>
@@ -1835,12 +1917,19 @@
         <div class="backpack-summary-bar">
           <div class="backpack-wallet-box">
             <span class="wallet-label">Starlight Coins</span>
-            <strong id="backpack-coins-value" class="wallet-value">🪙 0</strong>
+            <strong id="backpack-coins-value" class="wallet-value">
+              <span class="pixel-art-sprite pixel-art-inline pixel-id-starlight_coin_spin" aria-hidden="true"></span>
+              <span id="backpack-coins-number">0</span>
+            </strong>
           </div>
           <p class="small-note backpack-tip">
-            Farm Gems, Vault Keys, Potions &amp; Exclusive Relics in the <strong>🌀 Crystal Cavern</strong>, then click <strong>🤝 Trade</strong> next to any online friend to swap items!
+            Farm Gems, Vault Keys, Potions &amp; Sculpted Relics in <strong>🌀 Crystal Cavern</strong> or <strong>💎 Sanctum Raid</strong>, then click <strong>🤝 Trade</strong> next to any online friend!
           </p>
-          <button type="button" id="backpack-enter-dungeon-btn" class="secondary-outline-btn">🌀 Warp to Dungeon</button>
+          <div class="backpack-summary-actions">
+            <button type="button" id="backpack-enter-dungeon-btn" class="secondary-outline-btn">🌀 Dungeon</button>
+            <button type="button" id="backpack-enter-sanctum-btn" class="secondary-outline-btn">💎 Sanctum Raid</button>
+            <button type="button" id="backpack-pixel-motion-btn" class="secondary-outline-btn pixel-motion-btn" data-pixel-motion-toggle>⏸️ Pause Pixel Motion</button>
+          </div>
         </div>
 
         <div id="backpack-items-grid" class="backpack-items-grid" aria-live="polite"></div>

@@ -1,0 +1,70 @@
+{
+  "zoneId": "ella_starlight_arcade_clubhouse",
+  "collectionName": "Ella_Starlight_Arcade_Clubhouse",
+  "title": "Ella's World — Starlight Arcade & Forensics Clubhouse",
+  "rooms": [
+    {
+      "id": "Club_Cocoa_Lounge",
+      "theme": "lounge",
+      "x": 0.0,
+      "y": 0.0,
+      "w": 14.0,
+      "d": 12.0,
+      "floor_z": 0.0,
+      "wall_h": 4.8,
+      "wall_t": 0.45,
+      "rib_arches": true,
+      "walls": { "north": true, "south": true, "east": true, "west": true }
+    },
+    {
+      "id": "Club_Forensics_HQ",
+      "theme": "forensics",
+      "x": -12.0,
+      "y": 0.0,
+      "w": 10.0,
+      "d": 10.0,
+      "floor_z": 0.0,
+      "wall_h": 4.4,
+      "wall_t": 0.45,
+      "rib_arches": false,
+      "walls": { "north": true, "south": true, "west": true, "east": false }
+    },
+    {
+      "id": "Club_Retro_Arcade",
+      "theme": "arcade",
+      "x": 12.0,
+      "y": 0.0,
+      "w": 10.0,
+      "d": 10.0,
+      "floor_z": 0.0,
+      "wall_h": 4.4,
+      "wall_t": 0.45,
+      "rib_arches": false,
+      "walls": { "north": true, "south": true, "west": false, "east": true }
+    }
+  ],
+  "doorways": [
+    { "id": "Door_West_Forensics", "x": -7.0, "y": 0.0, "w": 0.9, "d": 3.4, "clear_z": 3.1 },
+    { "id": "Door_East_Arcade", "x": 7.0, "y": 0.0, "w": 0.9, "d": 3.4, "clear_z": 3.1 }
+  ],
+  "spawnPoints": [
+    { "id": "Spawn_Clubhouse_Entrance", "role": "player", "x": 0.0, "y": -2.4, "z": 0.0, "yaw_deg": 0.0 },
+    { "id": "Spawn_Forensics_Desk", "role": "player", "x": -11.0, "y": 0.0, "z": 0.0, "yaw_deg": 90.0 },
+    { "id": "Spawn_Arcade_Center", "role": "player", "x": 11.5, "y": 0.0, "z": 0.0, "yaw_deg": -90.0 }
+  ],
+  "navigationEdges": [
+    { "name": "Entrance_to_Lounge_Center", "from": [0.0, -2.4, 0.0], "to": [0.0, 0.0, 0.0] },
+    { "name": "Lounge_to_Forensics_HQ", "from": [0.0, 0.0, 0.0], "to": [-11.0, 0.0, 0.0] },
+    { "name": "Lounge_to_Retro_Arcade", "from": [0.0, 0.0, 0.0], "to": [11.5, 0.0, 0.0] },
+    { "name": "Arcade_North_Row_Walk", "from": [9.5, 0.0, 0.0], "to": [14.5, 2.2, 0.0] },
+    { "name": "Arcade_South_Row_Walk", "from": [9.5, 0.0, 0.0], "to": [14.5, -2.2, 0.0] }
+  ],
+  "arcadeCabinets": [
+    { "index": 0, "gameId": "wizard_cat_spell", "title": "Wizard Cat Spell", "x": 9.6, "y": 3.85, "yaw_deg": 180.0, "accent": [0.75, 0.35, 0.98, 1.0] },
+    { "index": 1, "gameId": "emerald_dragon_flap", "title": "Emerald Dragon Flap", "x": 12.0, "y": 3.85, "yaw_deg": 180.0, "accent": [0.18, 0.88, 0.52, 1.0] },
+    { "index": 2, "gameId": "crystal_guardian_smash", "title": "Guardian Raid DX", "x": 14.4, "y": 3.85, "yaw_deg": 180.0, "accent": [0.22, 0.72, 0.98, 1.0] },
+    { "index": 3, "gameId": "cyber_helmet_spin", "title": "Tech-49 Recon", "x": 9.6, "y": -3.85, "yaw_deg": 0.0, "accent": [0.15, 0.82, 0.96, 1.0] },
+    { "index": 4, "gameId": "starlight_coin_spin", "title": "Starlight Gold Rush", "x": 12.0, "y": -3.85, "yaw_deg": 0.0, "accent": [0.98, 0.78, 0.18, 1.0] },
+    { "index": 5, "gameId": "arcane_potion_bubble", "title": "Alchemist Brew", "x": 14.4, "y": -3.85, "yaw_deg": 0.0, "accent": [0.96, 0.32, 0.62, 1.0] }
+  ]
+}

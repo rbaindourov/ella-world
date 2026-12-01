@@ -924,6 +924,18 @@ impl WebRtcSfu {
                                     continue;
                                 }
                             }
+                            UdpWorldEvent::SanctumBoss { .. }
+                            | UdpWorldEvent::SanctumSync { .. } => {
+                                let (ws_up, zone) = {
+                                    let map = pump_world.players.read().await;
+                                    map.get(&self_id_filter)
+                                        .map(|p| (p.ws_connected, p.zone))
+                                        .unwrap_or((false, crate::udp_wire::ZONE_PLAZA))
+                                };
+                                if ws_up || zone != crate::udp_wire::ZONE_SANCTUM {
+                                    continue;
+                                }
+                            }
                             UdpWorldEvent::RayGunBeam {
                                 zone: beam_zone, ..
                             } => {

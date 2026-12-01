@@ -1,0 +1,681 @@
+{
+  "zoneId": "ella_starlight_arcade_clubhouse",
+  "title": "Ella's World \u2014 Starlight Arcade & Forensics Clubhouse",
+  "coordinateSystem": "threejs-gltf-yup-meters",
+  "playerMetrics": {
+    "heightM": 1.8,
+    "radiusM": 0.3,
+    "doorwayMinClearanceM": 2.85
+  },
+  "spawnPoints": [
+    {
+      "id": "Spawn_Clubhouse_Entrance",
+      "role": "player",
+      "position": [
+        0.0,
+        0.0,
+        2.4
+      ],
+      "yawDeg": 0.0
+    },
+    {
+      "id": "Spawn_Forensics_Desk",
+      "role": "player",
+      "position": [
+        -11.0,
+        0.0,
+        -0.0
+      ],
+      "yawDeg": 90.0
+    },
+    {
+      "id": "Spawn_Arcade_Center",
+      "role": "player",
+      "position": [
+        11.5,
+        0.0,
+        -0.0
+      ],
+      "yawDeg": -90.0
+    }
+  ],
+  "navigationEdges": [
+    {
+      "name": "Entrance_to_Lounge_Center",
+      "from": [
+        0.0,
+        0.0,
+        2.4
+      ],
+      "to": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Lounge_to_Forensics_HQ",
+      "from": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "to": [
+        -11.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Lounge_to_Retro_Arcade",
+      "from": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "to": [
+        11.5,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Arcade_North_Row_Walk",
+      "from": [
+        9.5,
+        0.0,
+        -0.0
+      ],
+      "to": [
+        14.5,
+        0.0,
+        -2.2
+      ]
+    },
+    {
+      "name": "Arcade_South_Row_Walk",
+      "from": [
+        9.5,
+        0.0,
+        -0.0
+      ],
+      "to": [
+        14.5,
+        0.0,
+        2.2
+      ]
+    }
+  ],
+  "arcadeMachines": [
+    {
+      "index": 0,
+      "screenNode": "Arcade_Screen_0",
+      "gameId": "wizard_cat_spell",
+      "position": [
+        9.6,
+        1.45,
+        -3.85
+      ],
+      "interactPos": [
+        9.6,
+        0.0,
+        -2.7
+      ]
+    },
+    {
+      "index": 1,
+      "screenNode": "Arcade_Screen_1",
+      "gameId": "emerald_dragon_flap",
+      "position": [
+        12.0,
+        1.45,
+        -3.85
+      ],
+      "interactPos": [
+        12.0,
+        0.0,
+        -2.7
+      ]
+    },
+    {
+      "index": 2,
+      "screenNode": "Arcade_Screen_2",
+      "gameId": "crystal_guardian_smash",
+      "position": [
+        14.4,
+        1.45,
+        -3.85
+      ],
+      "interactPos": [
+        14.4,
+        0.0,
+        -2.7
+      ]
+    },
+    {
+      "index": 3,
+      "screenNode": "Arcade_Screen_3",
+      "gameId": "cyber_helmet_spin",
+      "position": [
+        9.6,
+        1.45,
+        3.85
+      ],
+      "interactPos": [
+        9.6,
+        0.0,
+        2.7
+      ]
+    },
+    {
+      "index": 4,
+      "screenNode": "Arcade_Screen_4",
+      "gameId": "starlight_coin_spin",
+      "position": [
+        12.0,
+        1.45,
+        3.85
+      ],
+      "interactPos": [
+        12.0,
+        0.0,
+        2.7
+      ]
+    },
+    {
+      "index": 5,
+      "screenNode": "Arcade_Screen_5",
+      "gameId": "arcane_potion_bubble",
+      "position": [
+        14.4,
+        1.45,
+        3.85
+      ],
+      "interactPos": [
+        14.4,
+        0.0,
+        2.7
+      ]
+    }
+  ],
+  "seats": [
+    {
+      "id": "Lounge_WestSofa",
+      "position": [
+        -3.4,
+        0.0,
+        -2.25
+      ],
+      "yawDeg": 145.0
+    },
+    {
+      "id": "Lounge_EastSofa",
+      "position": [
+        3.4,
+        0.0,
+        -2.25
+      ],
+      "yawDeg": 215.0
+    },
+    {
+      "id": "Forensics_SwivelChair",
+      "position": [
+        -13.7,
+        0.0,
+        -1.75
+      ],
+      "yawDeg": 180.0
+    }
+  ],
+  "relicSockets": [],
+  "colliders": [
+    {
+      "id": "Club_Cocoa_Lounge_Floor",
+      "type": "floor",
+      "minX": -7.0,
+      "maxX": 7.0,
+      "minZ": -6.0,
+      "maxZ": 6.0,
+      "bottomY": -0.45,
+      "topY": 0.0,
+      "x": 0.0,
+      "y": -0.225,
+      "z": 0.0,
+      "w": 14.0,
+      "h": 0.45,
+      "d": 12.0
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallS_Seg_00",
+      "type": "wall",
+      "minX": -7.0,
+      "maxX": 7.0,
+      "minZ": 5.775,
+      "maxZ": 6.225,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": 0.0,
+      "y": 2.4,
+      "z": 6.0,
+      "w": 14.0,
+      "h": 4.8,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallN_Seg_00",
+      "type": "wall",
+      "minX": -7.0,
+      "maxX": 7.0,
+      "minZ": -6.225,
+      "maxZ": -5.775,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": 0.0,
+      "y": 2.4,
+      "z": -6.0,
+      "w": 14.0,
+      "h": 4.8,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallW_Seg_00",
+      "type": "wall",
+      "minX": -7.225,
+      "maxX": -6.775,
+      "minZ": 1.7,
+      "maxZ": 6.0,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": -7.0,
+      "y": 2.4,
+      "z": 3.85,
+      "w": 0.45,
+      "h": 4.8,
+      "d": 4.3
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallW_Seg_01",
+      "type": "wall",
+      "minX": -7.225,
+      "maxX": -6.775,
+      "minZ": -6.0,
+      "maxZ": -1.7,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": -7.0,
+      "y": 2.4,
+      "z": -3.85,
+      "w": 0.45,
+      "h": 4.8,
+      "d": 4.3
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallW_Lintel_00",
+      "type": "wall",
+      "minX": -7.225,
+      "maxX": -6.775,
+      "minZ": -1.75,
+      "maxZ": 1.75,
+      "bottomY": 3.1,
+      "topY": 4.8,
+      "x": -7.0,
+      "y": 3.95,
+      "z": 0.0,
+      "w": 0.45,
+      "h": 1.7,
+      "d": 3.5
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallE_Seg_00",
+      "type": "wall",
+      "minX": 6.775,
+      "maxX": 7.225,
+      "minZ": 1.7,
+      "maxZ": 6.0,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": 7.0,
+      "y": 2.4,
+      "z": 3.85,
+      "w": 0.45,
+      "h": 4.8,
+      "d": 4.3
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallE_Seg_01",
+      "type": "wall",
+      "minX": 6.775,
+      "maxX": 7.225,
+      "minZ": -6.0,
+      "maxZ": -1.7,
+      "bottomY": 0.0,
+      "topY": 4.8,
+      "x": 7.0,
+      "y": 2.4,
+      "z": -3.85,
+      "w": 0.45,
+      "h": 4.8,
+      "d": 4.3
+    },
+    {
+      "id": "Club_Cocoa_Lounge_WallE_Lintel_00",
+      "type": "wall",
+      "minX": 6.775,
+      "maxX": 7.225,
+      "minZ": -1.75,
+      "maxZ": 1.75,
+      "bottomY": 3.1,
+      "topY": 4.8,
+      "x": 7.0,
+      "y": 3.95,
+      "z": 0.0,
+      "w": 0.45,
+      "h": 1.7,
+      "d": 3.5
+    },
+    {
+      "id": "Club_Forensics_HQ_Floor",
+      "type": "floor",
+      "minX": -17.0,
+      "maxX": -7.0,
+      "minZ": -5.0,
+      "maxZ": 5.0,
+      "bottomY": -0.45,
+      "topY": 0.0,
+      "x": -12.0,
+      "y": -0.225,
+      "z": 0.0,
+      "w": 10.0,
+      "h": 0.45,
+      "d": 10.0
+    },
+    {
+      "id": "Club_Forensics_HQ_WallS_Seg_00",
+      "type": "wall",
+      "minX": -17.0,
+      "maxX": -7.0,
+      "minZ": 4.775,
+      "maxZ": 5.225,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": -12.0,
+      "y": 2.2,
+      "z": 5.0,
+      "w": 10.0,
+      "h": 4.4,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Forensics_HQ_WallN_Seg_00",
+      "type": "wall",
+      "minX": -17.0,
+      "maxX": -7.0,
+      "minZ": -5.225,
+      "maxZ": -4.775,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": -12.0,
+      "y": 2.2,
+      "z": -5.0,
+      "w": 10.0,
+      "h": 4.4,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Forensics_HQ_WallW_Seg_00",
+      "type": "wall",
+      "minX": -17.225,
+      "maxX": -16.775,
+      "minZ": -5.0,
+      "maxZ": 5.0,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": -17.0,
+      "y": 2.2,
+      "z": 0.0,
+      "w": 0.45,
+      "h": 4.4,
+      "d": 10.0
+    },
+    {
+      "id": "Club_Retro_Arcade_Floor",
+      "type": "floor",
+      "minX": 7.0,
+      "maxX": 17.0,
+      "minZ": -5.0,
+      "maxZ": 5.0,
+      "bottomY": -0.45,
+      "topY": 0.0,
+      "x": 12.0,
+      "y": -0.225,
+      "z": 0.0,
+      "w": 10.0,
+      "h": 0.45,
+      "d": 10.0
+    },
+    {
+      "id": "Club_Retro_Arcade_WallS_Seg_00",
+      "type": "wall",
+      "minX": 7.0,
+      "maxX": 17.0,
+      "minZ": 4.775,
+      "maxZ": 5.225,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": 12.0,
+      "y": 2.2,
+      "z": 5.0,
+      "w": 10.0,
+      "h": 4.4,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Retro_Arcade_WallN_Seg_00",
+      "type": "wall",
+      "minX": 7.0,
+      "maxX": 17.0,
+      "minZ": -5.225,
+      "maxZ": -4.775,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": 12.0,
+      "y": 2.2,
+      "z": -5.0,
+      "w": 10.0,
+      "h": 4.4,
+      "d": 0.45
+    },
+    {
+      "id": "Club_Retro_Arcade_WallE_Seg_00",
+      "type": "wall",
+      "minX": 16.775,
+      "maxX": 17.225,
+      "minZ": -5.0,
+      "maxZ": 5.0,
+      "bottomY": 0.0,
+      "topY": 4.4,
+      "x": 17.0,
+      "y": 2.2,
+      "z": 0.0,
+      "w": 0.45,
+      "h": 4.4,
+      "d": 10.0
+    },
+    {
+      "id": "Lounge_WestSofa",
+      "type": "obstacle",
+      "minX": -4.5,
+      "maxX": -2.3,
+      "minZ": -2.95,
+      "maxZ": -1.85,
+      "bottomY": 0.0,
+      "topY": 0.95,
+      "x": -3.4,
+      "y": 0.475,
+      "z": -2.4,
+      "w": 2.2,
+      "h": 0.95,
+      "d": 1.1
+    },
+    {
+      "id": "Lounge_EastSofa",
+      "type": "obstacle",
+      "minX": 2.3,
+      "maxX": 4.5,
+      "minZ": -2.95,
+      "maxZ": -1.85,
+      "bottomY": 0.0,
+      "topY": 0.95,
+      "x": 3.4,
+      "y": 0.475,
+      "z": -2.4,
+      "w": 2.2,
+      "h": 0.95,
+      "d": 1.1
+    },
+    {
+      "id": "Lounge_NorthStage",
+      "type": "platform",
+      "minX": -2.8,
+      "maxX": 2.8,
+      "minZ": -5.6,
+      "maxZ": -4.3,
+      "bottomY": 0.0,
+      "topY": 0.32,
+      "x": 0.0,
+      "y": 0.16,
+      "z": -4.95,
+      "w": 5.6,
+      "h": 0.32,
+      "d": 1.3
+    },
+    {
+      "id": "Forensics_Desk",
+      "type": "obstacle",
+      "minX": -14.8,
+      "maxX": -12.6,
+      "minZ": -3.9,
+      "maxZ": -2.5,
+      "bottomY": 0.0,
+      "topY": 0.78,
+      "x": -13.7,
+      "y": 0.39,
+      "z": -3.2,
+      "w": 2.2,
+      "h": 0.78,
+      "d": 1.4
+    },
+    {
+      "id": "Forensics_CaseCabinet",
+      "type": "obstacle",
+      "minX": -16.4,
+      "maxX": -15.2,
+      "minZ": 1.8,
+      "maxZ": 3.4,
+      "bottomY": 0.0,
+      "topY": 0.95,
+      "x": -15.8,
+      "y": 0.475,
+      "z": 2.6,
+      "w": 1.2,
+      "h": 0.95,
+      "d": 1.6
+    },
+    {
+      "id": "Arcade_Cab_0",
+      "type": "obstacle",
+      "minX": 9.02,
+      "maxX": 10.18,
+      "minZ": -4.41,
+      "maxZ": -3.29,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 9.6,
+      "y": 1.13,
+      "z": -3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    },
+    {
+      "id": "Arcade_Cab_1",
+      "type": "obstacle",
+      "minX": 11.42,
+      "maxX": 12.58,
+      "minZ": -4.41,
+      "maxZ": -3.29,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 12.0,
+      "y": 1.13,
+      "z": -3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    },
+    {
+      "id": "Arcade_Cab_2",
+      "type": "obstacle",
+      "minX": 13.82,
+      "maxX": 14.98,
+      "minZ": -4.41,
+      "maxZ": -3.29,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 14.4,
+      "y": 1.13,
+      "z": -3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    },
+    {
+      "id": "Arcade_Cab_3",
+      "type": "obstacle",
+      "minX": 9.02,
+      "maxX": 10.18,
+      "minZ": 3.29,
+      "maxZ": 4.41,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 9.6,
+      "y": 1.13,
+      "z": 3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    },
+    {
+      "id": "Arcade_Cab_4",
+      "type": "obstacle",
+      "minX": 11.42,
+      "maxX": 12.58,
+      "minZ": 3.29,
+      "maxZ": 4.41,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 12.0,
+      "y": 1.13,
+      "z": 3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    },
+    {
+      "id": "Arcade_Cab_5",
+      "type": "obstacle",
+      "minX": 13.82,
+      "maxX": 14.98,
+      "minZ": 3.29,
+      "maxZ": 4.41,
+      "bottomY": 0.0,
+      "topY": 2.26,
+      "x": 14.4,
+      "y": 1.13,
+      "z": 3.85,
+      "w": 1.16,
+      "h": 2.26,
+      "d": 1.12
+    }
+  ]
+}

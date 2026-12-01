@@ -390,8 +390,21 @@ pub const SAFE_QUICK_CHAT_PHRASES: &[&str] = &[
     "👗 Check out my new Glam Closet look!",
     "👋 Hi besties!!",
     "💎 Let's explore Crystal Cavern!",
+    "⚔️ Team up at the Sanctum Guardian Raid!",
+    "🕹️ Meet me in the Starlight Arcade Clubhouse!",
     "🙏 Sorry! Working hard!",
     "👍 Good game!",
+];
+
+pub const ALLOWED_PIXEL_STICKERS: &[&str] = &[
+    "[sticker:starlight_coin_spin]",
+    "[sticker:arcane_potion_bubble]",
+    "[sticker:crystal_guardian_smash]",
+    "[sticker:emerald_dragon_flap]",
+    "[sticker:wizard_cat_spell]",
+    "[sticker:cyber_helmet_spin]",
+    "[sticker:obsidian_crown_spin]",
+    "[sticker:swiftness_potion_glow]",
 ];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

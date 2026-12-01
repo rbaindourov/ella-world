@@ -311,6 +311,13 @@ async fn run_ws_spine_session(
                             {
                                 continue;
                             }
+                            UdpWorldEvent::SanctumBoss { .. }
+                            | UdpWorldEvent::SanctumSync { .. }
+                                if world.get_peer_zone(&self_id).await
+                                    != crate::udp_wire::ZONE_SANCTUM =>
+                            {
+                                continue;
+                            }
                             UdpWorldEvent::RayGunBeam { zone, .. }
                                 if world.get_peer_zone(&self_id).await != *zone =>
                             {

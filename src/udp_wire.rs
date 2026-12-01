@@ -31,6 +31,8 @@ pub const ZONE_PLAZA: u8 = 0;
 pub const ZONE_DUNGEON: u8 = 1;
 pub const ZONE_PRISON: u8 = 2;
 pub const ZONE_ARENA: u8 = 3;
+pub const ZONE_SANCTUM: u8 = 4;
+pub const ZONE_CLUBHOUSE: u8 = 5;
 
 pub fn pack_state_flags(muted: bool, speaking: bool, zone: u8) -> u8 {
     let mut flags = (zone << ZONE_FLAG_SHIFT) & ZONE_FLAG_MASK;

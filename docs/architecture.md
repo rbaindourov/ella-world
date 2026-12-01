@@ -68,13 +68,13 @@ Shared identically across WebRTC `ella-udp-state` (`44444/udp`), WebSocket Binar
 | `21..25` | `f32 LE` | `ry` | Character yaw rotation in radians |
 | `25` | `u8` | `anim` | `0=idle`, `1=walk`, `2=run`, `3=jump` |
 | `26` | `u8` | `emote` | `0=none`, `1=pose`, `2=peace`, `3=dance`, `4=spin`, `5=wave`, `6=cheer`, `7=flip`, `8=sit` |
-| `27` | `u8` | `flags` | Bit `0`: `muted`, Bit `1`: `speaking`, Bits `2..7`: `zone` (`0 = ZONE_PLAZA`, `1 = ZONE_DUNGEON`, `2 = ZONE_PRISON`) |
+| `27` | `u8` | `flags` | Bit `0`: `muted`, Bit `1`: `speaking`, Bits `2..7`: `zone` (`0 = ZONE_PLAZA`, `1 = ZONE_DUNGEON`, `2 = ZONE_PRISON`, `3 = ZONE_ARENA`, `4 = ZONE_SANCTUM`, `5 = ZONE_CLUBHOUSE`) |
 
 ### Server-to-Client `OP_S2C_WORLD_STATE` (`0x11` — Zone-Partitioned Compact Snapshot)
 
 - Header (`11 bytes`): `[0x11][server_tick: u32 LE][echo_client_time_ms: u32 LE][player_count: u16 LE]`
 - Per Remote Player (`1 + id_len + 19 bytes`): `[id_len: u8][id_utf8][x: f32 LE][y: f32 LE][z: f32 LE][ry: f32 LE][anim: u8][emote: u8][flags: u8]`
-- **Zero-Byte-Overhead Zone Partitioning**: `WorldEngine::rebuild_pre_encoded_tick` buckets pre-encoded player frames into `entries_by_zone` (`ZONE_PLAZA = 0`, `ZONE_DUNGEON = 1`, `ZONE_PRISON = 2`). Peers only receive 20 Hz movement frames for remote players sharing their active zone, while `playersMap` and 8-slot Opus Party Voice remain connected across zones (unless muted by parental controls).
+- **Zero-Byte-Overhead Zone Partitioning**: `WorldEngine::rebuild_pre_encoded_tick` buckets pre-encoded player frames into `entries_by_zone` (`ZONE_PLAZA = 0`, `ZONE_DUNGEON = 1`, `ZONE_PRISON = 2`, `ZONE_ARENA = 3`, `ZONE_SANCTUM = 4`, `ZONE_CLUBHOUSE = 5`). Peers only receive 20 Hz movement frames for remote players sharing their active zone, while `playersMap` and 8-slot Opus Party Voice remain connected across zones (unless muted by parental controls).
 
 ### Native Raw UDP Envelope (`44445/udp`)
 
@@ -108,6 +108,11 @@ Raw UDP datagrams on `44445/udp` prefix a 6-byte magic header `[b"EWLD"][version
 - **No NPC Shop / Pure Player Economy**: Friends exchange farmed Coins, Keys, Potions, Relics, and Exclusive Cosmetics directly via live P2P trade invites (`/api/ella-world/trade/invite`, `/respond`, `/offer`, `/lock`, `/confirm`, `/cancel`).
 - **Anti-Bait Lock Reset**: Modifying coins or item stacks on either side increments `offer_revision` and resets `locked = false` and `confirmed = false` on **both** sides so neither player can confirm an altered offer without re-inspecting and re-locking.
 - **Single-Guard Atomic Swap**: When the second party confirms, `WorldEngine::trade_confirm` acquires a single `users_cfg.write().await` guard, locates both accounts via disjoint mutable slice splits (`split_at_mut`), re-verifies exact coin balances, item stack quantities, and `MAX_ITEM_STACK` (`999`) bounds, transfers assets with zero duplication or loss, reconciles equipped cosmetics, and persists atomically to `world_users.json`.
+
+### 4.4 5-Room Starlight Sanctum Raid (`ZONE_SANCTUM = 4`), Cozy Arcade Clubhouse (`ZONE_CLUBHOUSE = 5`) & Neural-Net Pixel Stickers
+- **Starlight Sanctum (`ZONE_SANCTUM = 4`)**: Accessible from Northeast Starlight Plaza `(22, 0, -18)`, Crystal Cavern's North Royal Sanctum Platform `(0, 4.5, -33.2)`, or HUD shortcut `Y`. Powered by `crystal_cavern_arena.glb` + `.colliders.json` (`64` Y-up colliders) and `SanctumState` (`tick_sanctum_if_occupied` at 4 Hz only when occupied). Features 6 gallery crystal/chest nodes, the rigged 23-bone **`Starlight Crystal Guardian`** (`starlight_crystal_guardian.glb`, `36` base HP, 4 NLA clips `Boss_Idle` / `Boss_Walk` / `Boss_Slam_Attack` / `Boss_Defeat` + cyan shockwave rings), personal contributor boss rewards + 3 bonus ground drops on defeat, and the Boss-gated **North Triumph Vault** (`sanctum_triumph_vault` at `(0, 1.5, -41.6)`).
+- **Starlight Arcade & Forensics Clubhouse (`ZONE_CLUBHOUSE = 5`)**: Accessible from West-South Starlight Plaza `(-18, 0, 14)` or HUD shortcut `J`. Compiled via headless Blender 5.2 (`scripts/build_clubhouse_and_studio_assets.py`) from `assets/blueprints/starlight_arcade_clubhouse_blueprint.json` into `starlight_arcade_clubhouse.glb` + `.colliders.json` (`28` colliders, `5/5` verified navigation edges), uniting a Cocoa Lounge, **Ella's Forensics Detective HQ**, and **6 3D Retro Pixel Arcade Cabinets** (`Arcade_Screen_0..5`) running `8 fps` UV-stepped `THREE.NearestFilter` RGBA sprite strips.
+- **Neural-Net Pixel Art & Kid-Safe Chat Stickers (`ALLOWED_PIXEL_STICKERS`)**: Pre-baked `256×256` transparent looping `.gif` icons and RGBA `_strip.png` sprite sheets (`public/textures/retro_gifs/`) generated offline by `studio_retro_gif_lora.safetensors` + `astropulse_pixelizer.py` (zero PyTorch overhead on the Rust server). Whitelisted `[sticker:<id>]` tokens work even under Parental `quick_only` chat mode, render inline in `#chat-messages` and above 3D avatars, and honor `prefers-reduced-motion: reduce` plus a visible keyboard-accessible **`⏸️ Pause Pixel Motion` / `▶️ Play Pixel Motion`** control (WCAG 2.2.2).
 
 ---
 

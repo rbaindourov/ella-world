@@ -26,6 +26,17 @@ pub const PRISON_SPAWN_POS: (f32, f32, f32) = (0.0, 0.0, 3.5);
 pub const PRISON_RELEASE_PORTAL_POS: (f32, f32, f32) = (0.0, 0.0, 11.5);
 pub const PRISON_WORK_REWARD_COINS: i64 = 5;
 
+pub const PLAZA_SANCTUM_PORTAL_POS: (f32, f32, f32) = (22.0, 0.0, -18.0);
+pub const PLAZA_SANCTUM_RETURN_SPAWN_POS: (f32, f32, f32) = (18.2, 0.0, -15.0);
+pub const SANCTUM_SPAWN_POS: (f32, f32, f32) = (0.0, 0.0, 2.5);
+pub const SANCTUM_RETURN_PORTAL_POS: (f32, f32, f32) = (0.0, 0.0, 4.2);
+pub const SANCTUM_BOSS_CENTER_POS: (f32, f32, f32) = (0.0, 0.0, -25.0);
+
+pub const PLAZA_CLUBHOUSE_PORTAL_POS: (f32, f32, f32) = (-18.0, 0.0, 14.0);
+pub const PLAZA_CLUBHOUSE_RETURN_SPAWN_POS: (f32, f32, f32) = (-14.5, 0.0, 12.0);
+pub const CLUBHOUSE_SPAWN_POS: (f32, f32, f32) = (0.0, 0.0, 2.4);
+pub const CLUBHOUSE_RETURN_PORTAL_POS: (f32, f32, f32) = (0.0, 0.0, 4.6);
+
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemDef {
@@ -2473,6 +2484,407 @@ impl PrisonState {
             }
         }
         changed
+    }
+}
+
+// ============================================================================
+// 5-Room Starlight Sanctum & Rigged Crystal Guardian Raid (`ZONE_SANCTUM = 4`)
+// ============================================================================
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SanctumBossSnapshot {
+    pub id: String,
+    pub name: String,
+    pub active: bool,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub ry: f32,
+    pub hp: u16,
+    pub max_hp: u16,
+    pub anim_clip: String,
+    pub cooldown_until_ms: u64,
+    pub shockwaves: Vec<BossShockwave>,
+    pub contributors_count: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct SanctumBossState {
+    pub active: bool,
+    pub name: String,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub ry: f32,
+    pub hp: u16,
+    pub max_hp: u16,
+    pub anim_clip: String,
+    pub cooldown_until_ms: u64,
+    pub shockwaves: Vec<BossShockwave>,
+    pub contributors: std::collections::HashSet<String>,
+    slam_until_ms: u64,
+    last_slam_ms: u64,
+    next_shockwave_id: u64,
+}
+
+impl Default for SanctumBossState {
+    fn default() -> Self {
+        Self {
+            active: true,
+            name: "Starlight Crystal Guardian".into(),
+            x: SANCTUM_BOSS_CENTER_POS.0,
+            y: SANCTUM_BOSS_CENTER_POS.1,
+            z: SANCTUM_BOSS_CENTER_POS.2,
+            ry: 0.0,
+            hp: 36,
+            max_hp: 36,
+            anim_clip: "Boss_Idle".into(),
+            cooldown_until_ms: 0,
+            shockwaves: Vec::new(),
+            contributors: std::collections::HashSet::new(),
+            slam_until_ms: 0,
+            last_slam_ms: 0,
+            next_shockwave_id: 1,
+        }
+    }
+}
+
+impl SanctumBossState {
+    pub fn snapshot(&self) -> SanctumBossSnapshot {
+        SanctumBossSnapshot {
+            id: "crystal_guardian".into(),
+            name: self.name.clone(),
+            active: self.active,
+            x: self.x,
+            y: self.y,
+            z: self.z,
+            ry: self.ry,
+            hp: self.hp,
+            max_hp: self.max_hp,
+            anim_clip: self.anim_clip.clone(),
+            cooldown_until_ms: self.cooldown_until_ms,
+            shockwaves: self.shockwaves.clone(),
+            contributors_count: self.contributors.len(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SanctumSnapshot {
+    pub nodes: Vec<DungeonNode>,
+    pub drops: Vec<DungeonDrop>,
+    pub portal_pos: [f32; 3],
+    pub return_portal_pos: [f32; 3],
+    pub boss: SanctumBossSnapshot,
+}
+
+pub struct SanctumState {
+    pub nodes: Vec<DungeonNode>,
+    pub drops: Vec<DungeonDrop>,
+    pub boss: SanctumBossState,
+    last_tick_ms: u64,
+    next_drop_seq: u64,
+}
+
+impl Default for SanctumState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SanctumState {
+    pub fn new() -> Self {
+        let nodes = vec![
+            DungeonNode {
+                id: "sanctum_crystal_w1".into(),
+                kind: "crystal".into(),
+                label: "West Gallery Amethyst Vein".into(),
+                x: -14.5,
+                y: 0.0,
+                z: 2.5,
+                available: true,
+                cooldown_ms: 14_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_crystal_w2".into(),
+                kind: "crystal".into(),
+                label: "West Gallery Starlight Vein".into(),
+                x: -10.5,
+                y: 0.0,
+                z: -2.5,
+                available: true,
+                cooldown_ms: 14_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_chest_e1".into(),
+                kind: "wooden_chest".into(),
+                label: "East Gallery Runic Chest".into(),
+                x: 10.5,
+                y: 0.0,
+                z: 2.5,
+                available: true,
+                cooldown_ms: 26_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_chest_e2".into(),
+                kind: "golden_chest".into(),
+                label: "East Gallery Golden Vault".into(),
+                x: 14.5,
+                y: 0.0,
+                z: -2.5,
+                available: true,
+                cooldown_ms: 55_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_crystal_b1".into(),
+                kind: "crystal".into(),
+                label: "Boss Hall Astral Spire".into(),
+                x: -8.5,
+                y: 0.0,
+                z: -18.0,
+                available: true,
+                cooldown_ms: 16_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_crystal_b2".into(),
+                kind: "crystal".into(),
+                label: "Boss Hall Astral Spire".into(),
+                x: 8.5,
+                y: 0.0,
+                z: -18.0,
+                available: true,
+                cooldown_ms: 16_000,
+                ready_at_ms: 0,
+            },
+            DungeonNode {
+                id: "sanctum_triumph_vault".into(),
+                kind: "triumph_chest".into(),
+                label: "Royal Sanctum Triumph Vault".into(),
+                x: 0.0,
+                y: 1.5,
+                z: -41.6,
+                available: true,
+                cooldown_ms: 45_000,
+                ready_at_ms: 0,
+            },
+        ];
+
+        Self {
+            nodes,
+            drops: Vec::new(),
+            boss: SanctumBossState::default(),
+            last_tick_ms: now_ms(),
+            next_drop_seq: 1,
+        }
+    }
+
+    pub fn snapshot(&self) -> SanctumSnapshot {
+        SanctumSnapshot {
+            nodes: self.nodes.clone(),
+            drops: self.drops.clone(),
+            portal_pos: [
+                PLAZA_SANCTUM_PORTAL_POS.0,
+                PLAZA_SANCTUM_PORTAL_POS.1,
+                PLAZA_SANCTUM_PORTAL_POS.2,
+            ],
+            return_portal_pos: [
+                SANCTUM_RETURN_PORTAL_POS.0,
+                SANCTUM_RETURN_PORTAL_POS.1,
+                SANCTUM_RETURN_PORTAL_POS.2,
+            ],
+            boss: self.boss.snapshot(),
+        }
+    }
+
+    pub fn spawn_drop(
+        &mut self,
+        pos: [f32; 3],
+        coins: u64,
+        item_opt: Option<&'static str>,
+        qty: u32,
+        now: u64,
+    ) -> DungeonDrop {
+        let [x, y, z] = pos;
+        let seq = self.next_drop_seq;
+        self.next_drop_seq = self.next_drop_seq.wrapping_add(1);
+        let (label, rarity) = if let Some(iid) = item_opt {
+            if let Some(def) = ITEM_CATALOG.iter().find(|d| d.id == iid) {
+                (
+                    if coins > 0 {
+                        format!("{} {} + {} 🪙", def.icon, def.name, coins)
+                    } else {
+                        format!("{} {}", def.icon, def.name)
+                    },
+                    def.rarity.to_string(),
+                )
+            } else {
+                (format!("{iid} + {coins} 🪙"), "rare".to_string())
+            }
+        } else {
+            (format!("🪙 {coins} Starlight Coins"), "common".to_string())
+        };
+
+        if self.drops.len() >= 36 {
+            self.drops.remove(0);
+        }
+        let drop = DungeonDrop {
+            id: format!("sdrop_{seq}"),
+            x,
+            y,
+            z,
+            coins,
+            item_id: item_opt.map(str::to_string),
+            qty: if item_opt.is_some() { qty.max(1) } else { 0 },
+            label,
+            rarity,
+            expires_at_ms: now + 120_000,
+        };
+        self.drops.push(drop.clone());
+        drop
+    }
+
+    pub fn attack_boss(
+        &mut self,
+        attacker_username: &str,
+        damage: u16,
+        now: u64,
+    ) -> Result<(SanctumBossSnapshot, Option<Vec<String>>), String> {
+        if !self.boss.active {
+            return Err("The Starlight Crystal Guardian is recovering from defeat!".into());
+        }
+        let clean_u = attacker_username.trim().to_lowercase();
+        let is_new = self.boss.contributors.insert(clean_u);
+        if is_new && self.boss.contributors.len() > 1 {
+            // Scale +12 HP per extra co-op teammate so friends get a thrilling group battle
+            self.boss.max_hp = self.boss.max_hp.saturating_add(12);
+            self.boss.hp = self.boss.hp.saturating_add(12);
+        }
+
+        let applied = damage.max(1);
+        self.boss.hp = self.boss.hp.saturating_sub(applied);
+
+        if self.boss.hp == 0 {
+            self.boss.active = false;
+            self.boss.anim_clip = "Boss_Defeat".into();
+            self.boss.cooldown_until_ms = now + 20_000;
+            self.boss.shockwaves.clear();
+            let contributors: Vec<String> = self.boss.contributors.iter().cloned().collect();
+
+            // Spawn 3 bonus ground loot orbs around the Boss Medallion
+            for (ox, oz) in [(-1.8_f32, 1.4_f32), (1.8, 1.4), (0.0, -1.8)] {
+                let (c, it, q) = roll_golden_chest_loot();
+                self.spawn_drop([self.boss.x + ox, 0.35, self.boss.z + oz], c, it, q, now);
+            }
+            return Ok((self.boss.snapshot(), Some(contributors)));
+        }
+
+        Ok((self.boss.snapshot(), None))
+    }
+
+    pub fn tick(
+        &mut self,
+        now: u64,
+        players: &[(String, f32, f32, f32)],
+    ) -> (bool, SanctumBossSnapshot) {
+        let dt_s = ((now.saturating_sub(self.last_tick_ms)) as f32 / 1000.0).clamp(0.05, 0.6);
+        self.last_tick_ms = now;
+        let mut changed = false;
+
+        for node in &mut self.nodes {
+            if !node.available && now >= node.ready_at_ms {
+                node.available = true;
+                node.ready_at_ms = 0;
+                changed = true;
+            }
+        }
+
+        let before_drops = self.drops.len();
+        self.drops.retain(|d| now < d.expires_at_ms);
+        if self.drops.len() != before_drops {
+            changed = true;
+        }
+
+        if !self.boss.active {
+            self.boss.anim_clip = "Boss_Defeat".into();
+            if now >= self.boss.cooldown_until_ms {
+                self.boss = SanctumBossState::default();
+                changed = true;
+            }
+            return (changed, self.boss.snapshot());
+        }
+
+        // Advance active slam shockwaves
+        for sw in &mut self.boss.shockwaves {
+            sw.radius += 6.2 * dt_s;
+        }
+        self.boss.shockwaves.retain(|sw| sw.radius < sw.max_radius);
+
+        // Find closest challenger inside the 22m x 22m Crystal Boss Hall (z in [-35.5, -14.0], |x| <= 10.5)
+        let mut nearest: Option<(f32, f32, f32)> = None;
+        for (_pid, px, _py, pz) in players {
+            if (-35.5..=-14.0).contains(pz) && px.abs() <= 10.5 {
+                let d = ((px - self.boss.x).powi(2) + (pz - self.boss.z).powi(2)).sqrt();
+                if nearest.map(|(bd, _, _)| d < bd).unwrap_or(true) {
+                    nearest = Some((d, *px, *pz));
+                }
+            }
+        }
+
+        if let Some((dist, tx, tz)) = nearest {
+            let dx = tx - self.boss.x;
+            let dz = tz - self.boss.z;
+            if dist > 0.05 {
+                self.boss.ry = dx.atan2(dz);
+            }
+            if now < self.boss.slam_until_ms {
+                self.boss.anim_clip = "Boss_Slam_Attack".into();
+            } else if dist <= 5.4 && now.saturating_sub(self.boss.last_slam_ms) >= 6_500 {
+                self.boss.last_slam_ms = now;
+                self.boss.slam_until_ms = now + 1_650;
+                self.boss.anim_clip = "Boss_Slam_Attack".into();
+                let sw_id = self.boss.next_shockwave_id;
+                self.boss.next_shockwave_id = self.boss.next_shockwave_id.wrapping_add(1);
+                self.boss.shockwaves.push(BossShockwave {
+                    id: sw_id,
+                    x: self.boss.x,
+                    z: self.boss.z,
+                    radius: 1.1,
+                    max_radius: 9.6,
+                    spawned_at_ms: now,
+                });
+            } else if dist > 2.3 {
+                let step = (2.65 * dt_s).min(dist - 2.1);
+                self.boss.x = (self.boss.x + (dx / dist) * step).clamp(-8.8, 8.8);
+                self.boss.z = (self.boss.z + (dz / dist) * step).clamp(-33.2, -16.2);
+                self.boss.anim_clip = "Boss_Walk".into();
+            } else {
+                self.boss.anim_clip = "Boss_Idle".into();
+            }
+        } else {
+            // Return calmly to center sigil when no challenger is inside the Boss Hall
+            let dx = SANCTUM_BOSS_CENTER_POS.0 - self.boss.x;
+            let dz = SANCTUM_BOSS_CENTER_POS.2 - self.boss.z;
+            let dist = (dx * dx + dz * dz).sqrt();
+            if dist > 0.25 {
+                let step = (2.2 * dt_s).min(dist);
+                self.boss.x += (dx / dist) * step;
+                self.boss.z += (dz / dist) * step;
+                self.boss.ry = dx.atan2(dz);
+                self.boss.anim_clip = "Boss_Walk".into();
+            } else {
+                self.boss.ry = 0.0;
+                self.boss.anim_clip = "Boss_Idle".into();
+            }
+        }
+
+        (changed, self.boss.snapshot())
     }
 }
 

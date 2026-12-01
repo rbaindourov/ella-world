@@ -10,8 +10,30 @@ import {
   BlockyWorld3D,
   GlamSalonStage3D,
   BLOCK_COLORS,
-  BUILD_CATALOG
+  BUILD_CATALOG,
+  parsePixelStickerToken
 } from '/ella-world/js/world3d.js';
+
+const ITEM_PIXEL_ART_MAP = {
+  speed_potion: 'swiftness_potion_glow',
+  jump_potion: 'arcane_potion_bubble',
+  starlight_potion: 'arcane_potion_bubble',
+  cosmetic_hat_obsidian_crown: 'obsidian_crown_spin',
+  crown_relic: 'obsidian_crown_spin',
+  dragon_egg_relic: 'emerald_dragon_flap',
+  pet_egg: 'emerald_dragon_flap',
+  crystal_blade: 'crystal_guardian_smash',
+  legendary_ray_gun: 'cyber_helmet_spin',
+  cosmetic_hat_shadow_hood: 'cyber_helmet_spin',
+  starlight_wand: 'wizard_cat_spell'
+};
+
+function createPixelSpriteSpan(pixelId, variantClass = 'pixel-art-card') {
+  const sp = document.createElement('span');
+  sp.className = `pixel-art-sprite ${variantClass} pixel-id-${pixelId}`;
+  sp.setAttribute('aria-hidden', 'true');
+  return sp;
+}
 
 // Signature Ella Forensics Cast & Dress-to-Impress Runway Presets
 const SIGNATURE_GLAM_PRESETS = {
@@ -265,6 +287,8 @@ const ZONE_PLAZA = 0;
 const ZONE_DUNGEON = 1;
 const ZONE_PRISON = 2;
 const ZONE_ARENA = 3;
+const ZONE_SANCTUM = 4;
+const ZONE_CLUBHOUSE = 5;
 
 function nextOutboundSeq() {
   sharedOutboundSeq = (sharedOutboundSeq + 1) >>> 0;
@@ -377,6 +401,8 @@ const udpStatusSr = document.getElementById('udp-status-sr');
 const hudToast = document.getElementById('hud-toast');
 const hudChatPanel = document.querySelector('.hud-chat-panel');
 const warpDungeonBtn = document.getElementById('warp-dungeon-btn');
+const warpSanctumBtn = document.getElementById('warp-sanctum-btn');
+const warpClubhouseBtn = document.getElementById('warp-clubhouse-btn');
 const warpArenaBtn = document.getElementById('warp-arena-btn');
 const openBackpackBtn = document.getElementById('open-backpack-btn');
 const touchActionBtn = document.getElementById('touch-action-btn');
@@ -391,6 +417,14 @@ const arenaDeathOverlay = document.getElementById('arena-death-overlay');
 const arenaDeathCause = document.getElementById('arena-death-cause');
 const arenaRespawnBtn = document.getElementById('arena-respawn-btn');
 const arenaFleePlazaBtn = document.getElementById('arena-flee-plaza-btn');
+
+const sanctumHudBanner = document.getElementById('sanctum-hud-banner');
+const sanctumVaultPill = document.getElementById('sanctum-vault-pill');
+const sanctumBossBar = document.getElementById('sanctum-boss-bar');
+const sanctumBossHpText = document.getElementById('sanctum-boss-hp-text');
+const sanctumHudSub = document.getElementById('sanctum-hud-sub');
+const sanctumStatusSr = document.getElementById('sanctum-status-sr');
+let lastSanctumSrMilestone = '';
 
 const prisonSentenceBanner = document.getElementById('prison-sentence-banner');
 const prisonBannerTitle = document.getElementById('prison-banner-title');
@@ -471,8 +505,13 @@ const subadminFriendsTbody = document.getElementById('subadmin-friends-tbody');
 const subadminFeedback = document.getElementById('subadmin-feedback');
 const backpackDialog = document.getElementById('backpack-dialog');
 const backpackCoinsValue = document.getElementById('backpack-coins-value');
+const backpackCoinsNumber = document.getElementById('backpack-coins-number');
 const backpackItemsGrid = document.getElementById('backpack-items-grid');
 const backpackEnterDungeonBtn = document.getElementById('backpack-enter-dungeon-btn');
+const backpackEnterSanctumBtn = document.getElementById('backpack-enter-sanctum-btn');
+const chatStickerTrigger = document.getElementById('chat-sticker-trigger');
+const chatStickerMenu = document.getElementById('chat-sticker-menu');
+const chatStickerList = document.getElementById('chat-sticker-list');
 const tradeInvitePopover = document.getElementById('trade-invite-popover');
 const tradeInviteText = document.getElementById('trade-invite-text');
 const tradeInviteAcceptBtn = document.getElementById('trade-invite-accept-btn');
@@ -902,8 +941,44 @@ const world3d = new BlockyWorld3D({
   },
   onSummonArenaBoss: () => {
     summonArenaBoss(false);
+  },
+  onPlayArcadeCabinet: (cab) => {
+    playArcadeChiptuneFanfare(cab?.index || 0);
+    if (cab?.stickerToken) {
+      if (world3d.selfAvatar) {
+        world3d.selfAvatar.showSpeechBubble(cab.stickerToken);
+      }
+      submitChatText(cab.stickerToken).catch(() => {});
+    }
+    const bonusScore = 1000 * (3 + Math.floor(Math.random() * 7)) + 250;
+    showToast(`🕹️ Playing ${cab?.title || 'Starlight Pixel Arcade'} — High Score ${bonusScore.toLocaleString()} PTS!`, 3800);
   }
 });
+
+function playArcadeChiptuneFanfare(cabinetIdx = 0) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const shift = (cabinetIdx % 4) * 32;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq + shift, ctx.currentTime + i * 0.065);
+      gain.gain.setValueAtTime(0.055, ctx.currentTime + i * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.065 + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.065);
+      osc.stop(ctx.currentTime + i * 0.065 + 0.15);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 900);
+  } catch {
+    // ignore WebAudio restrictions
+  }
+}
 
 function refreshConnectionBadge() {
   if (!udpStatusPill) return;
@@ -1466,6 +1541,10 @@ async function enterGameWorld(loginData) {
         if (typeof d?.petEggShopPrice === 'number') petEggShopPrice = d.petEggShopPrice;
         if (Array.isArray(d?.mountCatalog)) mountCatalog = d.mountCatalog;
         if (Array.isArray(d?.craftingRecipes)) craftingRecipes = d.craftingRecipes;
+        if (d?.sanctum) {
+          world3d.syncSanctumSnapshot(d.sanctum);
+          applySanctumBossHud(d.sanctum.boss || null);
+        }
       })
       .catch(() => {});
   }
@@ -1503,6 +1582,10 @@ async function enterGameWorld(loginData) {
   if (loginData.arena) {
     world3d.syncArenaSnapshot(loginData.arena);
     applyArenaBossHud(loginData.arena.boss || null);
+  }
+  if (loginData.sanctum) {
+    world3d.syncSanctumSnapshot(loginData.sanctum);
+    applySanctumBossHud(loginData.sanctum.boss || null);
   }
   if (loginData.arenaStatus) {
     applyArenaPlayerStatus(loginData.arenaStatus);
@@ -1744,6 +1827,10 @@ function handleIncomingUdpWorldEvent(ev) {
         world3d.syncArenaSnapshot(ev.arena);
         applyArenaBossHud(ev.arena.boss || null);
       }
+      if (ev.sanctum) {
+        world3d.syncSanctumSnapshot(ev.sanctum);
+        applySanctumBossHud(ev.sanctum.boss || null);
+      }
       if (ev.arenaStatus) {
         applyArenaPlayerStatus(ev.arenaStatus);
       }
@@ -1758,6 +1845,7 @@ function handleIncomingUdpWorldEvent(ev) {
           z: ev.self.z,
           dungeon: ev.dungeon,
           arena: ev.arena,
+          sanctum: ev.sanctum,
           arenaStatus: ev.arenaStatus,
           prison: ev.prison
         });
@@ -1911,6 +1999,20 @@ function handleIncomingUdpWorldEvent(ev) {
       if (ev.arena) {
         world3d.syncArenaSnapshot(ev.arena);
         applyArenaBossHud(ev.arena.boss || null);
+      }
+      break;
+    }
+    case 'sanctum_boss': {
+      if (ev.boss) {
+        world3d.syncSanctumBoss(ev.boss);
+        applySanctumBossHud(ev.boss);
+      }
+      break;
+    }
+    case 'sanctum_sync': {
+      if (ev.sanctum) {
+        world3d.syncSanctumSnapshot(ev.sanctum);
+        applySanctumBossHud(ev.sanctum.boss || null);
       }
       break;
     }
@@ -2084,7 +2186,12 @@ function handleIncomingUdpWorldEvent(ev) {
         world3d.spawnRayGunBeam(
           ev.from,
           ev.to,
-          Boolean(ev.hitMobId || ev.zone === ZONE_DUNGEON || ev.zone === ZONE_ARENA),
+          Boolean(
+            ev.hitMobId ||
+              ev.zone === ZONE_DUNGEON ||
+              ev.zone === ZONE_ARENA ||
+              ev.zone === ZONE_SANCTUM
+          ),
           ev.style || 'ray_gun'
         );
       }
@@ -2396,7 +2503,11 @@ function renderEconomyHud() {
   if (hudItemCount) hudItemCount.textContent = String(totalItems);
   if (backpackCoinsValue) {
     backpackCoinsValue.classList.toggle('is-in-debt', inDebt);
-    backpackCoinsValue.textContent = `🪙 ${coins.toLocaleString()}`;
+    if (backpackCoinsNumber) {
+      backpackCoinsNumber.textContent = coins.toLocaleString();
+    } else {
+      backpackCoinsValue.textContent = `🪙 ${coins.toLocaleString()}`;
+    }
   }
   if (tradeSelfWallet) tradeSelfWallet.textContent = coins.toLocaleString();
   if (tradeCoinsInput) tradeCoinsInput.max = String(Math.max(0, coins));
@@ -2563,17 +2674,25 @@ function renderZoneHud(zone) {
   const inDungeon = zone === ZONE_DUNGEON;
   const inArena = zone === ZONE_ARENA;
   const inPrison = zone === ZONE_PRISON;
+  const inSanctum = zone === ZONE_SANCTUM;
+  const inClubhouse = zone === ZONE_CLUBHOUSE;
   if (hudZonePill) {
     hudZonePill.classList.toggle('is-dungeon', inDungeon);
     hudZonePill.classList.toggle('is-arena', inArena);
     hudZonePill.classList.toggle('is-prison', inPrison);
+    hudZonePill.classList.toggle('is-sanctum', inSanctum);
+    hudZonePill.classList.toggle('is-clubhouse', inClubhouse);
     hudZonePill.textContent = inPrison
       ? "⚖️ Debtor's Prison"
       : inArena
         ? '⚔️ Shadow Rift'
-        : inDungeon
-          ? '🏰 Crystal Cavern'
-          : '⛲ Starlight Plaza';
+        : inSanctum
+          ? '💎 Starlight Sanctum'
+          : inClubhouse
+            ? '🕹️ Arcade Clubhouse'
+            : inDungeon
+              ? '🏰 Crystal Cavern'
+              : '⛲ Starlight Plaza';
   }
   if (warpDungeonBtn) {
     warpDungeonBtn.textContent = inPrison
@@ -2582,23 +2701,36 @@ function renderZoneHud(zone) {
         ? '⛲ Exit Dungeon'
         : '🌀 Dungeon';
   }
+  if (warpSanctumBtn) {
+    warpSanctumBtn.textContent = inSanctum ? '⛲ Exit Sanctum' : '💎 Sanctum Raid';
+  }
+  if (warpClubhouseBtn) {
+    warpClubhouseBtn.textContent = inClubhouse ? '⛲ Exit Club' : '🕹️ Arcade Club';
+  }
   if (warpArenaBtn) {
     warpArenaBtn.textContent = inArena ? '⛲ Exit Rift' : '⚔️ Shadow Rift';
   }
   if (touchActionBtn) {
-    touchActionBtn.textContent = inPrison ? '🪨 WORK (E)' : '✨ BLAST (E)';
+    touchActionBtn.textContent = inPrison
+      ? '🪨 WORK (E)'
+      : inClubhouse
+        ? '🕹️ PLAY / SIT (E)'
+        : '✨ BLAST (E)';
   }
-  if ((inDungeon || inArena || inPrison) && world3d.buildMode) {
+  if ((inDungeon || inArena || inPrison || inSanctum || inClubhouse) && world3d.buildMode) {
     world3d.buildMode = false;
     world3d.ghostMesh.visible = false;
     if (buildToolbar) buildToolbar.hidden = true;
     if (toggleBuildBtn) toggleBuildBtn.classList.remove('active');
   }
   if (runwayHudBar) {
-    runwayHudBar.hidden = inPrison || inArena;
-    if (inDungeon || inArena || inPrison) {
+    runwayHudBar.hidden = inPrison || inArena || inSanctum || inClubhouse;
+    if (inDungeon || inArena || inPrison || inSanctum || inClubhouse) {
       runwayHudBar.classList.remove('near-runway');
     }
+  }
+  if (sanctumHudBanner) {
+    sanctumHudBanner.hidden = !inSanctum;
   }
   renderPrisonBanner();
   renderArenaOverlays();
@@ -2632,6 +2764,10 @@ function applyLocalZoneTransition(payload) {
   }
   if (payload.arena) {
     world3d.syncArenaSnapshot(payload.arena);
+  }
+  if (payload.sanctum) {
+    world3d.syncSanctumSnapshot(payload.sanctum);
+    applySanctumBossHud(payload.sanctum.boss || null);
   }
   applyArenaBossHud(nextZone === ZONE_ARENA ? payload.arena?.boss || null : null);
   if (payload.arenaStatus) {
@@ -2707,6 +2843,16 @@ function applyLocalZoneTransition(payload) {
       showToast(
         `⚔️ Entered the Shadow Rift Arena! Stay on the bridges over molten lava — watch your ${arenaPlayerStatus.maxHp || 100} HP against chasing bosses!`,
         5400
+      );
+    } else if (nextZone === ZONE_SANCTUM) {
+      showToast(
+        '💎 Entered the 5-Room Starlight Sanctum! Harvest West/East Galleries & team up vs. the Crystal Guardian Boss to unlock the North Triumph Vault!',
+        5400
+      );
+    } else if (nextZone === ZONE_CLUBHOUSE) {
+      showToast(
+        "🕹️ Welcome to the Starlight Arcade & Forensics Clubhouse! Sit in the Cocoa Lounge, visit Ella's Detective HQ, or press E on any Pixel Arcade Cabinet!",
+        5200
       );
     } else {
       showToast(
@@ -2802,6 +2948,10 @@ async function interactDungeonNode(nodeId) {
     if (res.ok) {
       if (data.dungeon) world3d.syncDungeonSnapshot(data.dungeon);
       if (data.arena) world3d.syncArenaSnapshot(data.arena);
+      if (data.sanctum) {
+        world3d.syncSanctumSnapshot(data.sanctum);
+        applySanctumBossHud(data.sanctum.boss || null);
+      }
       if (data.economy) applyEconomySnapshot(data.economy);
     } else if (data.error) {
       showToast(`🗝️ ${data.error}`);
@@ -2824,6 +2974,19 @@ async function attackDungeonMob(mobId, mode = 'blast') {
     if (res.ok) {
       if (data.dungeon) world3d.syncDungeonSnapshot(data.dungeon);
       if (data.arena) world3d.syncArenaSnapshot(data.arena);
+      if (data.sanctum) {
+        world3d.syncSanctumSnapshot(data.sanctum);
+        applySanctumBossHud(data.sanctum.boss || null);
+      }
+      if (data.defeated && mobId === 'crystal_guardian') {
+        if (world3d.selfAvatar) {
+          world3d.spawnCelebrationConfetti(world3d.selfAvatar.group.position);
+        }
+        showToast(
+          '👑 Starlight Crystal Guardian Defeated! Personal Boss Treasure awarded & the North Triumph Vault is UNLOCKED!',
+          6200
+        );
+      }
     } else if (!res.ok && data.error) {
       showToast(`⚔️ ${data.error}`);
     }
@@ -2846,6 +3009,10 @@ async function pickupDungeonDrop(dropId) {
     if (res.ok) {
       if (data.dungeon) world3d.syncDungeonSnapshot(data.dungeon);
       if (data.arena) world3d.syncArenaSnapshot(data.arena);
+      if (data.sanctum) {
+        world3d.syncSanctumSnapshot(data.sanctum);
+        applySanctumBossHud(data.sanctum.boss || null);
+      }
     }
   } catch {
     // ignore transient network error
@@ -2925,7 +3092,12 @@ function renderBackpackGrid() {
 
     const iconSpan = document.createElement('span');
     iconSpan.className = 'backpack-icon';
-    iconSpan.textContent = item.icon || '✨';
+    const pixelArtId = ITEM_PIXEL_ART_MAP[item.id];
+    if (pixelArtId) {
+      iconSpan.appendChild(createPixelSpriteSpan(pixelArtId, 'pixel-art-card'));
+    } else {
+      iconSpan.textContent = item.icon || '✨';
+    }
 
     const qtyPill = document.createElement('span');
     qtyPill.className = 'backpack-qty-pill';
@@ -3292,7 +3464,13 @@ function renderTradeModal() {
         const def = catalogById.get(itemId);
         const chip = document.createElement('span');
         chip.className = 'trade-offer-chip';
-        chip.textContent = `${def ? def.icon : '✨'} ${qty}x ${def ? def.name : itemId} `;
+        const pxId = ITEM_PIXEL_ART_MAP[itemId];
+        if (pxId) {
+          chip.appendChild(createPixelSpriteSpan(pxId, 'pixel-art-inline'));
+          chip.append(document.createTextNode(`${qty}x ${def ? def.name : itemId} `));
+        } else {
+          chip.textContent = `${def ? def.icon : '✨'} ${qty}x ${def ? def.name : itemId} `;
+        }
         const minusBtn = document.createElement('button');
         minusBtn.type = 'button';
         minusBtn.className = 'trade-chip-remove-btn';
@@ -3360,7 +3538,13 @@ function renderTradeModal() {
         const def = catalogById.get(itemId);
         const chip = document.createElement('span');
         chip.className = 'trade-offer-chip';
-        chip.textContent = `${def ? def.icon : '✨'} ${qty}x ${def ? def.name : itemId}`;
+        const pxId = ITEM_PIXEL_ART_MAP[itemId];
+        if (pxId) {
+          chip.appendChild(createPixelSpriteSpan(pxId, 'pixel-art-inline'));
+          chip.append(document.createTextNode(`${qty}x ${def ? def.name : itemId}`));
+        } else {
+          chip.textContent = `${def ? def.icon : '✨'} ${qty}x ${def ? def.name : itemId}`;
+        }
         tradePartnerOfferList.appendChild(chip);
       }
     }
@@ -3804,7 +3988,19 @@ function appendChatMessage(msg) {
     authorSpan.className = 'chat-author';
     authorSpan.textContent = `${msg.displayName || msg.username}:`;
     const bodySpan = document.createElement('span');
-    bodySpan.textContent = msg.text;
+    const stickerMeta = parsePixelStickerToken(msg.text);
+    if (stickerMeta) {
+      bodySpan.className = 'chat-sticker-badge';
+      const spr = createPixelSpriteSpan(stickerMeta.id, 'pixel-art-chat');
+      spr.removeAttribute('aria-hidden');
+      spr.setAttribute('role', 'img');
+      spr.setAttribute('aria-label', `${stickerMeta.label} pixel sticker`);
+      const lbl = document.createElement('small');
+      lbl.textContent = stickerMeta.label;
+      bodySpan.append(spr, lbl);
+    } else {
+      bodySpan.textContent = msg.text;
+    }
     div.append(authorSpan, bodySpan);
   }
   chatMessagesEl.appendChild(div);
@@ -3858,6 +4054,30 @@ if (warpArenaBtn) {
       return;
     }
     requestZoneTransition(currentZone === ZONE_ARENA ? ZONE_PLAZA : ZONE_ARENA);
+  });
+}
+
+if (warpSanctumBtn) {
+  warpSanctumBtn.addEventListener('click', () => {
+    cancelActiveObbyRun(true);
+    pendingPostPortalWarp = null;
+    if (currentZone === ZONE_PRISON) {
+      showToast("⚖️ Clear your Debtor's Prison chores & negative debt first!");
+      return;
+    }
+    requestZoneTransition(currentZone === ZONE_SANCTUM ? ZONE_PLAZA : ZONE_SANCTUM);
+  });
+}
+
+if (warpClubhouseBtn) {
+  warpClubhouseBtn.addEventListener('click', () => {
+    cancelActiveObbyRun(true);
+    pendingPostPortalWarp = null;
+    if (currentZone === ZONE_PRISON) {
+      showToast("⚖️ Clear your Debtor's Prison chores & negative debt first!");
+      return;
+    }
+    requestZoneTransition(currentZone === ZONE_CLUBHOUSE ? ZONE_PLAZA : ZONE_CLUBHOUSE);
   });
 }
 
@@ -3925,6 +4145,19 @@ if (backpackEnterDungeonBtn) {
     if (backpackDialog && backpackDialog.open) backpackDialog.close();
     if (currentZone !== ZONE_DUNGEON) {
       requestZoneTransition(ZONE_DUNGEON);
+    }
+  });
+}
+
+if (backpackEnterSanctumBtn) {
+  backpackEnterSanctumBtn.addEventListener('click', () => {
+    if (currentZone === ZONE_PRISON) {
+      showToast("⚖️ Clear your Debtor's Prison chores & negative debt before warping to Starlight Sanctum!");
+      return;
+    }
+    if (backpackDialog && backpackDialog.open) backpackDialog.close();
+    if (currentZone !== ZONE_SANCTUM) {
+      requestZoneTransition(ZONE_SANCTUM);
     }
   });
 }
@@ -4596,6 +4829,22 @@ window.addEventListener('keydown', (e) => {
       showToast("⚖️ Clear your Debtor's Prison chores & negative debt first!");
     } else {
       requestZoneTransition(currentZone === ZONE_ARENA ? ZONE_PLAZA : ZONE_ARENA);
+    }
+  } else if (!isSalonOpen && k === 'y') {
+    cancelActiveObbyRun(true);
+    pendingPostPortalWarp = null;
+    if (currentZone === ZONE_PRISON) {
+      showToast("⚖️ Clear your Debtor's Prison chores & negative debt first!");
+    } else {
+      requestZoneTransition(currentZone === ZONE_SANCTUM ? ZONE_PLAZA : ZONE_SANCTUM);
+    }
+  } else if (!isSalonOpen && k === 'j') {
+    cancelActiveObbyRun(true);
+    pendingPostPortalWarp = null;
+    if (currentZone === ZONE_PRISON) {
+      showToast("⚖️ Clear your Debtor's Prison chores & negative debt first!");
+    } else {
+      requestZoneTransition(currentZone === ZONE_CLUBHOUSE ? ZONE_PLAZA : ZONE_CLUBHOUSE);
     }
   } else if (!isSalonOpen && k === 'b') {
     toggleBuildMode();
@@ -7344,6 +7593,136 @@ function applyArenaBossHud(boss) {
           : `Obsidian Rift Dragon awakened at the North Altar with ${maxHp} health! Jump over shockwave rings!`
       );
     }
+  }
+}
+
+function applySanctumBossHud(boss) {
+  const maxHp = Math.max(1, Number(boss?.maxHp) || 36);
+  const active = Boolean(boss && boss.active && Number(boss.hp) > 0);
+  const hp = active ? Math.max(0, Math.min(maxHp, Number(boss.hp) || 0)) : 0;
+
+  if (sanctumBossBar) {
+    sanctumBossBar.max = maxHp;
+    sanctumBossBar.value = hp;
+  }
+  if (sanctumBossHpText) {
+    sanctumBossHpText.textContent = active ? `${hp} / ${maxHp} HP` : 'DEFEATED!';
+  }
+  if (sanctumVaultPill) {
+    sanctumVaultPill.classList.toggle('is-unlocked', !active);
+    sanctumVaultPill.textContent = active
+      ? '🔒 North Triumph Vault Sealed'
+      : '🔓 North Triumph Vault UNLOCKED!';
+  }
+  if (sanctumHudSub) {
+    sanctumHudSub.textContent = active
+      ? 'Explore West & East Galleries, then strike the Crystal Guardian — jump over cyan shockwaves!'
+      : '👑 Crystal Guardian defeated! Climb the North Sanctum stairs & press E on the Triumph Vault!';
+  }
+  if (sanctumStatusSr && currentZone === ZONE_SANCTUM) {
+    const milestone = !active ? 'defeated' : hp <= Math.ceil(maxHp * 0.25) ? 'enraged' : 'active';
+    if (milestone !== lastSanctumSrMilestone) {
+      lastSanctumSrMilestone = milestone;
+      sanctumStatusSr.textContent =
+        milestone === 'defeated'
+          ? 'Starlight Crystal Guardian defeated! The North Triumph Vault is now unlocked.'
+          : milestone === 'enraged'
+            ? `Starlight Crystal Guardian below 25 percent health: ${hp} out of ${maxHp}. Jump over cyan shockwaves!`
+            : `Starlight Crystal Guardian active with ${hp} out of ${maxHp} health.`;
+    }
+  }
+}
+
+// ============================================================================
+// WCAG 2.2.2 Pixel Motion Toggle & Progressive-Enhanced Chat Sticker Menu
+// (modern-web-guidance: motion + menu)
+// ============================================================================
+let pixelMotionUserPaused = false;
+try {
+  pixelMotionUserPaused = localStorage.getItem('ella_pixel_motion_paused') === '1';
+} catch {
+  pixelMotionUserPaused = false;
+}
+
+function applyPixelMotionPreference(paused) {
+  pixelMotionUserPaused = Boolean(paused);
+  document.body.classList.toggle('pixel-motion-paused', pixelMotionUserPaused);
+  world3d.setPixelMotionPaused(pixelMotionUserPaused);
+  const nextLabel = pixelMotionUserPaused ? '▶️ Play Pixel Motion' : '⏸️ Pause Pixel Motion';
+  for (const btn of document.querySelectorAll('[data-pixel-motion-toggle]')) {
+    // Dynamic label changes between Pause and Play; no aria-pressed per modern-web-guidance: motion
+    btn.textContent = nextLabel;
+  }
+  try {
+    localStorage.setItem('ella_pixel_motion_paused', pixelMotionUserPaused ? '1' : '0');
+  } catch {
+    // ignore private browsing quota
+  }
+}
+
+applyPixelMotionPreference(pixelMotionUserPaused);
+
+for (const btn of document.querySelectorAll('[data-pixel-motion-toggle]')) {
+  btn.addEventListener('click', () => {
+    applyPixelMotionPreference(!pixelMotionUserPaused);
+  });
+}
+
+if (chatStickerTrigger && chatStickerMenu && chatStickerList) {
+  if (!('commandForElement' in HTMLButtonElement.prototype)) {
+    chatStickerTrigger.popoverTargetElement = chatStickerMenu;
+  }
+
+  const stickerItems = Array.from(chatStickerList.querySelectorAll('.sticker-menu-item'));
+
+  chatStickerMenu.addEventListener('toggle', (e) => {
+    const isOpen = e.newState === 'open';
+    chatStickerTrigger.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen && stickerItems.length > 0) {
+      requestAnimationFrame(() => stickerItems[0].focus());
+    }
+  });
+
+  if (!('focusGroup' in HTMLElement.prototype)) {
+    chatStickerList.setAttribute('role', 'menu');
+    for (const item of stickerItems) {
+      item.setAttribute('role', 'menuitem');
+    }
+    chatStickerList.addEventListener('keydown', (e) => {
+      const idx = stickerItems.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let nextIdx = -1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        nextIdx = (idx + 1) % stickerItems.length;
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        nextIdx = (idx - 1 + stickerItems.length) % stickerItems.length;
+      } else if (e.key === 'Home') {
+        nextIdx = 0;
+      } else if (e.key === 'End') {
+        nextIdx = stickerItems.length - 1;
+      }
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        stickerItems[nextIdx].focus();
+      }
+    });
+  }
+
+  for (const item of stickerItems) {
+    item.addEventListener('click', async () => {
+      const token = item.getAttribute('data-sticker-token');
+      if (typeof chatStickerMenu.hidePopover === 'function') {
+        try {
+          chatStickerMenu.hidePopover();
+        } catch {
+          // ignore if already closed
+        }
+      }
+      chatStickerTrigger.focus();
+      if (token) {
+        await submitChatText(token);
+      }
+    });
   }
 }
 

@@ -95,6 +95,119 @@ let propsPackPromise = null;
 let propsPackAsset = null;
 const propsTemplates = new Map();
 
+// Shared singleton loader for Blender Studio Sculpted Relics, Veins, Chests & Coins (`ella_studio_relics.glb`)
+let studioRelicsPromise = null;
+let studioRelicsAsset = null;
+const studioRelicsTemplates = new Map();
+
+// Neural-Net Retro Pixel Art Catalog (`studio_retro_gif_lora` + `astropulse_pixelizer` 256x256 RGBA strips)
+export const PIXEL_STICKER_CATALOG = [
+  {
+    id: 'wizard_cat_spell',
+    token: '[sticker:wizard_cat_spell]',
+    label: 'Wizard Cat Spell',
+    arcadeTitle: '🐱 Wizard Cat Quest',
+    frames: 6
+  },
+  {
+    id: 'emerald_dragon_flap',
+    token: '[sticker:emerald_dragon_flap]',
+    label: 'Emerald Dragon',
+    arcadeTitle: '🐉 Emerald Dragon Wing',
+    frames: 6
+  },
+  {
+    id: 'crystal_guardian_smash',
+    token: '[sticker:crystal_guardian_smash]',
+    label: 'Guardian Smash',
+    arcadeTitle: '💎 Guardian Titan Raid',
+    frames: 6
+  },
+  {
+    id: 'cyber_helmet_spin',
+    token: '[sticker:cyber_helmet_spin]',
+    label: 'Tech-49 Visor',
+    arcadeTitle: '🛸 Tech-49 Starfighter',
+    frames: 4
+  },
+  {
+    id: 'starlight_coin_spin',
+    token: '[sticker:starlight_coin_spin]',
+    label: 'Starlight Coin',
+    arcadeTitle: '🪙 Coin Rush Fever',
+    frames: 4
+  },
+  {
+    id: 'arcane_potion_bubble',
+    token: '[sticker:arcane_potion_bubble]',
+    label: 'Arcane Potion',
+    arcadeTitle: '🧪 Alchemy Bubble Lab',
+    frames: 4
+  },
+  {
+    id: 'obsidian_crown_spin',
+    token: '[sticker:obsidian_crown_spin]',
+    label: 'Obsidian Crown',
+    arcadeTitle: '👑 Royal Sanctum Run',
+    frames: 4
+  },
+  {
+    id: 'swiftness_potion_glow',
+    token: '[sticker:swiftness_potion_glow]',
+    label: 'Swiftness Fizz',
+    arcadeTitle: '⚡ Turbo Fizz Sprint',
+    frames: 4
+  }
+];
+
+export const PIXEL_STICKERS_BY_ID = new Map(PIXEL_STICKER_CATALOG.map((s) => [s.id, s]));
+
+export function parsePixelStickerToken(text) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed.startsWith('[sticker:') || !trimmed.endsWith(']')) return null;
+  const id = trimmed.slice(9, -1);
+  return PIXEL_STICKERS_BY_ID.get(id) || null;
+}
+
+let globalPixelMotionPaused = false;
+const reducedMotionMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+export function isPixelMotionPausedOrReduced() {
+  return Boolean(globalPixelMotionPaused || (reducedMotionMedia && reducedMotionMedia.matches));
+}
+
+export function setGlobalPixelMotionPaused(paused) {
+  globalPixelMotionPaused = Boolean(paused);
+}
+
+const pixelStripImages = new Map();
+const pixelStripWaiters = new Set();
+
+function getPixelStripImage(stickerId, onLoadedCallback = null) {
+  if (!PIXEL_STICKERS_BY_ID.has(stickerId)) return null;
+  if (onLoadedCallback) pixelStripWaiters.add(onLoadedCallback);
+  const existing = pixelStripImages.get(stickerId);
+  if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  if (typeof Image === 'undefined') return null;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    for (const cb of Array.from(pixelStripWaiters)) {
+      try {
+        cb(stickerId);
+      } catch {
+        // ignore disposed listener
+      }
+    }
+  };
+  img.src = `/ella-world/textures/retro_gifs/${stickerId}_strip.png`;
+  pixelStripImages.set(stickerId, img);
+  return null;
+}
+
 // Shared singleton loader for PolyHaven CC0 Obby PBR textures (512x512 seamless maps)
 const obbyTexLoader = new THREE.TextureLoader();
 const obbyTextureSets = {};
@@ -351,6 +464,78 @@ export function loadDtiWardrobePack() {
     });
   }
   return dtiPackPromise;
+}
+
+export function loadStudioRelicsPack() {
+  if (studioRelicsAsset) return Promise.resolve(studioRelicsAsset);
+  if (!studioRelicsPromise) {
+    const loader = new GLTFLoader();
+    studioRelicsPromise = new Promise((resolve, reject) => {
+      loader.load(
+        '/ella-world/models/ella_studio_relics.glb',
+        (gltf) => {
+          studioRelicsAsset = gltf;
+          studioRelicsTemplates.clear();
+          for (const child of gltf.scene.children) {
+            if (child.name) studioRelicsTemplates.set(child.name, child);
+          }
+          gltf.scene.traverse((node) => {
+            if (node.name && !studioRelicsTemplates.has(node.name)) {
+              studioRelicsTemplates.set(node.name, node);
+            }
+          });
+          resolve(gltf);
+        },
+        undefined,
+        (err) => {
+          console.warn('[EllaWorld] Could not load ella_studio_relics.glb, using procedural relics:', err);
+          reject(err);
+        }
+      );
+    });
+  }
+  return studioRelicsPromise;
+}
+
+function cloneStudioRelicNormalized(templateName, targetMaxSpan = 1.0, offsetY = 0, tintHex = null) {
+  const tpl = studioRelicsTemplates.get(templateName);
+  if (!tpl) return null;
+  const wrapper = new THREE.Group();
+  const clone = tpl.clone(true);
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.set(1, 1, 1);
+  clone.traverse((sub) => {
+    if (sub.isMesh) {
+      sub.castShadow = true;
+      sub.receiveShadow = true;
+      if (sub.material) {
+        const cloneMat = (m) => {
+          if (!m) return m;
+          const mc = m.clone();
+          if (tintHex && (mc.emissiveIntensity > 0.2 || (mc.name && mc.name.includes('Crystal')))) {
+            mc.emissive = new THREE.Color(tintHex);
+          }
+          return mc;
+        };
+        sub.material = Array.isArray(sub.material) ? sub.material.map(cloneMat) : cloneMat(sub.material);
+      }
+    }
+  });
+  clone.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  if (!box.isEmpty()) {
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const s = targetMaxSpan / maxDim;
+    clone.scale.setScalar(s);
+    clone.position.set(-center.x * s, -box.min.y * s + offsetY, -center.z * s);
+  }
+  wrapper.add(clone);
+  return wrapper;
 }
 
 const EMOTE_TO_CLIP = {
@@ -1231,35 +1416,77 @@ function buildLootDecorVisual(lootItemId, tintHex, extraUserData) {
   return root;
 }
 
-function createOverheadLabelSprite({ displayName, role, speaking, muted, speechText }) {
+function createOverheadLabelSprite({
+  displayName,
+  role,
+  speaking,
+  muted,
+  speechText,
+  stickerFrame = 0,
+  onStickerStripLoaded = null
+}) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 220;
+  canvas.height = 240;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (speechText) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.strokeStyle = '#ec4899';
-    ctx.lineWidth = 5;
-    const bx = 26;
-    const by = 12;
-    const bw = 460;
-    const bh = 96;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 22);
-    ctx.fill();
-    ctx.stroke();
+    const stickerMeta = parsePixelStickerToken(speechText);
+    if (stickerMeta) {
+      const bx = 132;
+      const by = 6;
+      const bw = 248;
+      const bh = 122;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 22);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 26px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const clipped = speechText.length > 34 ? speechText.slice(0, 32) + '…' : speechText;
-    ctx.fillText(clipped, 256, by + bh / 2);
+      const stripImg = getPixelStripImage(stickerMeta.id, onStickerStripLoaded);
+      if (stripImg) {
+        const frameIdx = isPixelMotionPausedOrReduced()
+          ? 0
+          : ((stickerFrame % stickerMeta.frames) + stickerMeta.frames) % stickerMeta.frames;
+        const cellH = stripImg.naturalHeight || 256;
+        const cellW = Math.floor((stripImg.naturalWidth || cellH * stickerMeta.frames) / stickerMeta.frames);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(stripImg, frameIdx * cellW, 0, cellW, cellH, 208, 12, 96, 96);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`👾 ${stickerMeta.label}`, 256, by + bh / 2);
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 5;
+      const bx = 26;
+      const by = 18;
+      const bw = 460;
+      const bh = 96;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 22);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const clipped = speechText.length > 34 ? speechText.slice(0, 32) + '…' : speechText;
+      ctx.fillText(clipped, 256, by + bh / 2);
+    }
   }
 
-  const ny = 126;
+  const ny = 140;
   const nw = 372;
   const nh = 62;
   const nx = (512 - nw) / 2;
@@ -1566,13 +1793,16 @@ class StylizedCharacterRig {
       }
     }
 
-    // Mount procedural Crystal Cavern exclusive hats & accessories on StylizedCharacterRig
+    // Mount sculpted Blender Studio relics (with procedural instant fallback while loading)
     while (this.dungeonHatMount.children.length > 0) {
       this.dungeonHatMount.remove(this.dungeonHatMount.children[0]);
     }
     if (hat === 'obsidian_crown' || hat === 'ninja') {
-      const customHat = buildHatMesh(hat, hatColor);
-      this.dungeonHatMount.add(customHat);
+      const studioHat =
+        hat === 'obsidian_crown'
+          ? cloneStudioRelicNormalized('Relic_Obsidian_Crown', 0.98, 0.36, hatColor)
+          : cloneStudioRelicNormalized('Relic_Shadow_Hood', 1.02, 0.16, hatColor);
+      this.dungeonHatMount.add(studioHat || buildHatMesh(hat, hatColor));
     }
 
     while (this.dungeonBackMount.children.length > 0) {
@@ -1580,7 +1810,8 @@ class StylizedCharacterRig {
     }
     this.customCrystalWings = null;
     if (accessory === 'crystal_wings') {
-      this.customCrystalWings = buildCrystalWingsAttachment(accessoryColor);
+      const studioWings = cloneStudioRelicNormalized('Relic_Prism_Wings', 1.72, -0.35, accessoryColor);
+      this.customCrystalWings = studioWings || buildCrystalWingsAttachment(accessoryColor);
       this.dungeonBackMount.add(this.customCrystalWings);
     }
 
@@ -1589,7 +1820,8 @@ class StylizedCharacterRig {
     }
     this.customStarLantern = null;
     if (accessory === 'star_lantern') {
-      this.customStarLantern = buildStarLanternAttachment(accessoryColor);
+      const studioLantern = cloneStudioRelicNormalized('Relic_Star_Lantern', 0.68, -0.25, accessoryColor);
+      this.customStarLantern = studioLantern || buildStarLanternAttachment(accessoryColor);
       this.dungeonHandMount.add(this.customStarLantern);
     }
 
@@ -2146,19 +2378,29 @@ class WorldAvatar {
 
   _refreshLabelSprite() {
     if (this.studioMode) return;
+    if (!this._onStickerStripLoaded) {
+      this._onStickerStripLoaded = (loadedId) => {
+        const cur = parsePixelStickerToken(this.speechText);
+        if (cur && cur.id === loadedId) {
+          this._refreshLabelSprite();
+        }
+      };
+    }
     const tex = createOverheadLabelSprite({
       displayName: this.user.displayName || this.user.username,
       role: this.user.role,
       speaking: this.speaking,
       muted: this.muted,
-      speechText: this.speechText
+      speechText: this.speechText,
+      stickerFrame: this.stickerFrame || 0,
+      onStickerStripLoaded: this._onStickerStripLoaded
     });
 
     if (!this.labelSprite) {
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
       this.labelSprite = new THREE.Sprite(mat);
-      this.labelSprite.scale.set(3.4, 1.46, 1);
-      this.labelSprite.position.set(0, 3.92, 0);
+      this.labelSprite.scale.set(3.4, 1.56, 1);
+      this.labelSprite.position.set(0, 3.95, 0);
       this.group.add(this.labelSprite);
     } else {
       if (this.labelSprite.material.map) {
@@ -2201,7 +2443,19 @@ class WorldAvatar {
 
     if (this.speechText && performance.now() > this.speechExpiresAt) {
       this.speechText = '';
+      this.stickerFrame = 0;
       this._refreshLabelSprite();
+    } else if (this.speechText) {
+      const stickerMeta = parsePixelStickerToken(this.speechText);
+      if (stickerMeta) {
+        const desiredFrame = isPixelMotionPausedOrReduced()
+          ? 0
+          : Math.floor(this.animClock * 8) % stickerMeta.frames;
+        if (desiredFrame !== (this.stickerFrame || 0)) {
+          this.stickerFrame = desiredFrame;
+          this._refreshLabelSprite();
+        }
+      }
     }
 
     if (!isSelf) {
@@ -2317,7 +2571,8 @@ export class BlockyWorld3D {
     onObbyGateCrossed,
     onOpenObbyBoard,
     onCatchFallingStar,
-    onSummonArenaBoss
+    onSummonArenaBoss,
+    onPlayArcadeCabinet
   }) {
     this.container = container;
     this.onMove = onMove || (() => {});
@@ -2341,8 +2596,14 @@ export class BlockyWorld3D {
     this.onOpenObbyBoard = onOpenObbyBoard || (() => {});
     this.onCatchFallingStar = onCatchFallingStar || (() => {});
     this.onSummonArenaBoss = onSummonArenaBoss || (() => {});
+    this.onPlayArcadeCabinet = onPlayArcadeCabinet || (() => {});
 
     loadDtiWardrobePack().catch(() => {});
+    loadStudioRelicsPack()
+      .then(() => {
+        this._upgradeStudioRelicsOnAvatarsAndNodes();
+      })
+      .catch(() => {});
     loadPropsAndLootPack()
       .then(() => {
         this._upgradeLoadedPropsAndAvatars();
@@ -2445,11 +2706,33 @@ export class BlockyWorld3D {
     this.prisonEntitiesGroup = new THREE.Group();
     this.prisonGroup.add(this.prisonEntitiesGroup);
 
+    this.sanctumGroup = new THREE.Group();
+    this.sanctumGroup.visible = false;
+    this.scene.add(this.sanctumGroup);
+    this.sanctumEntitiesGroup = new THREE.Group();
+    this.sanctumGroup.add(this.sanctumEntitiesGroup);
+    this.sanctumBossEntry = null;
+    this.sanctumShockwavesMap = new Map();
+    this.sanctumSceneOccluders = [];
+
+    this.clubhouseGroup = new THREE.Group();
+    this.clubhouseGroup.visible = false;
+    this.scene.add(this.clubhouseGroup);
+    this.clubhouseEntitiesGroup = new THREE.Group();
+    this.clubhouseGroup.add(this.clubhouseEntitiesGroup);
+    this.clubhouseSceneOccluders = [];
+    this.clubhouseArcades = [];
+    this.clubhouseSeats = [];
+    this.arcadeScreenBindings = [];
+    this._lastArcadeFrameStep = -1;
+
     this.plazaColliders = [];
     this.voxelColliders = [];
     this.dungeonColliders = [];
     this.arenaColliders = [];
     this.prisonColliders = [];
+    this.sanctumColliders = [];
+    this.clubhouseColliders = [];
     this.arenaLavaMeshes = [];
     this.colliders = [];
     this.cameraOccluders = [];
@@ -2474,6 +2757,11 @@ export class BlockyWorld3D {
     this.dungeonReturnPortalPos = { x: 0, y: 0, z: 28 };
     this.plazaArenaPortalPos = { x: -22, y: 0, z: 28 };
     this.arenaReturnPortalPos = { x: 0, y: 0, z: 30 };
+    this.plazaSanctumPortalPos = { x: 22, y: 0, z: -18 };
+    this.sanctumReturnPortalPos = { x: 0, y: 0, z: 4.2 };
+    this.dungeonToSanctumPortalPos = { x: 0, y: 4.5, z: -33.2 };
+    this.plazaClubhousePortalPos = { x: -18, y: 0, z: 14 };
+    this.clubhouseReturnPortalPos = { x: 0, y: 0, z: 4.6 };
     this.prisonReleasePortalPos = { x: 0, y: 0, z: 11.5 };
     this.prisonReleaseEligible = false;
     this.prisonGateRefs = null;
@@ -2487,6 +2775,8 @@ export class BlockyWorld3D {
     this.arenaNodesMap = new Map();
     this.arenaMobsMap = new Map();
     this.arenaDropsMap = new Map();
+    this.sanctumNodesMap = new Map();
+    this.sanctumDropsMap = new Map();
     this.prisonNodesMap = new Map();
 
     this.speedBoostUntilMs = 0;
@@ -2545,6 +2835,8 @@ export class BlockyWorld3D {
     this._buildDungeonEnvironment();
     this._buildArenaEnvironment();
     this._buildPrisonEnvironment();
+    this._buildSanctumEnvironment();
+    this._buildClubhouseEnvironment();
     this._rebuildActiveColliders();
     this._bindEvents();
 
@@ -2597,6 +2889,70 @@ export class BlockyWorld3D {
     }
   }
 
+  setPixelMotionPaused(paused) {
+    setGlobalPixelMotionPaused(paused);
+    this._lastArcadeFrameStep = -1;
+    for (const bind of this.arcadeScreenBindings) {
+      if (bind.texture) {
+        bind.texture.offset.x = 0;
+      }
+    }
+    if (this.selfAvatar && parsePixelStickerToken(this.selfAvatar.speechText)) {
+      this.selfAvatar.stickerFrame = 0;
+      this.selfAvatar._refreshLabelSprite();
+    }
+    for (const av of this.remoteAvatars.values()) {
+      if (parsePixelStickerToken(av.speechText)) {
+        av.stickerFrame = 0;
+        av._refreshLabelSprite();
+      }
+    }
+  }
+
+  _upgradeStudioRelicsOnAvatarsAndNodes() {
+    const hasStudioMount = (avCfg) =>
+      avCfg &&
+      (avCfg.hat === 'obsidian_crown' ||
+        avCfg.hat === 'ninja' ||
+        avCfg.accessory === 'crystal_wings' ||
+        avCfg.accessory === 'star_lantern');
+    if (this.selfAvatar && hasStudioMount(this.selfAvatar.user?.avatar)) {
+      this.selfAvatar.updateAvatarAppearance(this.selfAvatar.user.avatar);
+    }
+    for (const av of this.remoteAvatars.values()) {
+      if (hasStudioMount(av.user?.avatar)) {
+        av.updateAvatarAppearance(av.user.avatar);
+      }
+    }
+    for (const map of [this.dungeonNodesMap, this.arenaNodesMap, this.sanctumNodesMap]) {
+      for (const entry of map.values()) {
+        this._tryUpgradeNodeWithStudioRelic(entry);
+      }
+    }
+  }
+
+  _tryUpgradeNodeWithStudioRelic(entry) {
+    if (!entry || entry.studioUpgraded || !studioRelicsAsset) return;
+    const kind = entry.data?.kind;
+    if (kind === 'crystal') {
+      const vein = cloneStudioRelicNormalized('Prop_Crystal_Cavern_Vein', 1.95, 0);
+      if (vein) {
+        entry.bodyGroup.clear();
+        entry.bodyGroup.add(vein);
+        entry.lidPivot = null;
+        entry.studioUpgraded = true;
+      }
+    } else if (kind === 'golden_chest' || kind === 'triumph_chest') {
+      const chest = cloneStudioRelicNormalized('Prop_Golden_Vault_Chest', 1.48, 0);
+      if (chest) {
+        entry.bodyGroup.clear();
+        entry.bodyGroup.add(chest);
+        entry.lidPivot = null;
+        entry.studioUpgraded = true;
+      }
+    }
+  }
+
   _rebuildActiveColliders() {
     if (this.currentZone === 1) {
       this.colliders = this.dungeonColliders;
@@ -2604,6 +2960,10 @@ export class BlockyWorld3D {
       this.colliders = this.prisonColliders;
     } else if (this.currentZone === 3) {
       this.colliders = this.arenaColliders;
+    } else if (this.currentZone === 4) {
+      this.colliders = this.sanctumColliders;
+    } else if (this.currentZone === 5) {
+      this.colliders = this.clubhouseColliders;
     } else {
       this.colliders = [...this.plazaColliders, ...this.voxelColliders];
     }
@@ -2617,6 +2977,21 @@ export class BlockyWorld3D {
       if (c.cameraOccluder === true || (c.type !== 'voxel' && (c.h || 0) >= 0.75)) {
         seenMeshes.add(c.mesh);
         this.cameraOccluders.push(c.mesh);
+      }
+    }
+    if (this.currentZone === 4) {
+      for (const m of this.sanctumSceneOccluders) {
+        if (m && !seenMeshes.has(m)) {
+          seenMeshes.add(m);
+          this.cameraOccluders.push(m);
+        }
+      }
+    } else if (this.currentZone === 5) {
+      for (const m of this.clubhouseSceneOccluders) {
+        if (m && !seenMeshes.has(m)) {
+          seenMeshes.add(m);
+          this.cameraOccluders.push(m);
+        }
       }
     }
 
@@ -3101,6 +3476,34 @@ export class BlockyWorld3D {
         subtitle: 'Step In or Press E • Watch HP & Lava! Respawn at Sanctuary!',
         primaryHex: '#ef4444',
         secondaryHex: '#f97316'
+      },
+      this.plazaGroup
+    );
+
+    // 5-Room Starlight Sanctum & Crystal Guardian Raid Boss Portal in Northeast Plaza
+    this.plazaSanctumPortalGroup = this._createPortalArch(
+      {
+        x: this.plazaSanctumPortalPos.x,
+        y: this.plazaSanctumPortalPos.y,
+        z: this.plazaSanctumPortalPos.z,
+        title: '💎 STARLIGHT SANCTUM — RAID BOSS',
+        subtitle: 'Step In or Press E • 5-Room Cavern & Crystal Guardian Boss!',
+        primaryHex: '#a855f7',
+        secondaryHex: '#22d3ee'
+      },
+      this.plazaGroup
+    );
+
+    // Cozy Starlight Arcade & Forensics Clubhouse Portal in West-South Plaza
+    this.plazaClubhousePortalGroup = this._createPortalArch(
+      {
+        x: this.plazaClubhousePortalPos.x,
+        y: this.plazaClubhousePortalPos.y,
+        z: this.plazaClubhousePortalPos.z,
+        title: '🕹️ ARCADE & FORENSICS CLUBHOUSE',
+        subtitle: 'Step In or Press E • Cozy Cocoa Lounge, Detective HQ & 6 Pixel Arcades!',
+        primaryHex: '#f472b6',
+        secondaryHex: '#38bdf8'
       },
       this.plazaGroup
     );
@@ -4707,6 +5110,20 @@ export class BlockyWorld3D {
     addDungeonLedge(0, 3.4, -23.5, 5.6, 4.4, '#4c1d95', '#c084fc');
     addDungeonLedge(0, 4.5, -30.0, 9.2, 8.2, '#581c87', '#fbbf24');
 
+    // Connecting Raid Boss Stargate atop Crystal Cavern's North Royal Sanctum Platform
+    this.dungeonSanctumPortalGroup = this._createPortalArch(
+      {
+        x: this.dungeonToSanctumPortalPos.x,
+        y: this.dungeonToSanctumPortalPos.y,
+        z: this.dungeonToSanctumPortalPos.z,
+        title: '💎 ENTER SANCTUM RAID HALL',
+        subtitle: 'Step In or Press E • Challenge the Starlight Crystal Guardian!',
+        primaryHex: '#c084fc',
+        secondaryHex: '#fbbf24'
+      },
+      this.dungeonGroup
+    );
+
     // Perimeter giant bioluminescent crystal spires & cavern pillars
     const amethystMat = new THREE.MeshStandardMaterial({
       color: '#c084fc',
@@ -5211,6 +5628,368 @@ export class BlockyWorld3D {
       banner: gateBanner,
       unlocked: false
     };
+  }
+
+  _convertStudioColliderEntry(c) {
+    const rawType = String(c.type || 'wall');
+    const isGroundFloor = rawType === 'floor' && Math.abs(Number(c.topY) || 0) <= 0.03;
+    return {
+      id: c.id || '',
+      w: Number(c.w) || 1,
+      h: Number(c.h) || 1,
+      d: Number(c.d) || 1,
+      minX: Number(c.minX) || 0,
+      maxX: Number(c.maxX) || 0,
+      minZ: Number(c.minZ) || 0,
+      maxZ: Number(c.maxZ) || 0,
+      topY: Number(c.topY) || 0,
+      bottomY: Number(c.bottomY) || 0,
+      type: isGroundFloor ? 'ground' : rawType === 'floor' || rawType === 'stair' ? 'platform' : rawType,
+      noStand: rawType === 'wall'
+    };
+  }
+
+  _buildSanctumEnvironment() {
+    // Instant catch floor so spawning into ZONE_SANCTUM before GLB/JSON resolves never drops below y=0
+    this.sanctumColliders.push({
+      w: 72,
+      h: 2,
+      d: 80,
+      minX: -36,
+      maxX: 36,
+      minZ: -56,
+      maxZ: 24,
+      topY: 0,
+      bottomY: -2,
+      type: 'ground'
+    });
+
+    // Atmospheric Starlight Sanctum multi-room crystal lighting
+    const roomLights = [
+      { x: 0, y: 4.2, z: 0, hex: '#c084fc', intensity: 2.3, dist: 24 },
+      { x: -12, y: 3.9, z: 0, hex: '#38bdf8', intensity: 2.0, dist: 20 },
+      { x: 12, y: 3.9, z: 0, hex: '#fbbf24', intensity: 2.0, dist: 20 },
+      { x: 0, y: 6.2, z: -25, hex: '#a855f7', intensity: 3.2, dist: 36 },
+      { x: 0, y: 5.0, z: -42, hex: '#22d3ee', intensity: 2.6, dist: 22 }
+    ];
+    for (const rl of roomLights) {
+      const pt = new THREE.PointLight(rl.hex, rl.intensity, rl.dist, 1.5);
+      pt.position.set(rl.x, rl.y, rl.z);
+      this.sanctumGroup.add(pt);
+    }
+
+    // Return Stargate in South Entrance Vestibule (0, 0, 4.2)
+    this.sanctumReturnPortalGroup = this._createPortalArch(
+      {
+        x: this.sanctumReturnPortalPos.x,
+        y: this.sanctumReturnPortalPos.y,
+        z: this.sanctumReturnPortalPos.z,
+        title: '🌟 RETURN — STARLIGHT PLAZA',
+        subtitle: 'Step In or Press E • Back to Plaza Hangout',
+        primaryHex: '#38bdf8',
+        secondaryHex: '#f472b6'
+      },
+      this.sanctumGroup
+    );
+
+    const loader = new GLTFLoader();
+    loader.load(
+      '/ella-world/models/crystal_cavern_arena.glb',
+      (gltf) => {
+        const scene = gltf.scene;
+        this.sanctumSceneOccluders = [];
+        scene.traverse((sub) => {
+          if (sub.isMesh) {
+            sub.castShadow = true;
+            sub.receiveShadow = true;
+            const n = sub.name || '';
+            if (n.includes('Wall') || n.includes('Ceiling') || n.includes('Column') || n.includes('Lintel')) {
+              this.sanctumSceneOccluders.push(sub);
+            }
+          }
+        });
+        this.sanctumGroup.add(scene);
+        if (this.currentZone === 4) {
+          this._rebuildActiveColliders();
+        }
+      },
+      undefined,
+      (err) => {
+        console.warn('[EllaWorld] Could not load crystal_cavern_arena.glb:', err);
+      }
+    );
+
+    fetch('/ella-world/models/crystal_cavern_arena.colliders.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.colliders) && data.colliders.length > 0) {
+          this.sanctumColliders = data.colliders.map((c) => this._convertStudioColliderEntry(c));
+          if (this.currentZone === 4) {
+            this._rebuildActiveColliders();
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('[EllaWorld] Could not load crystal_cavern_arena.colliders.json:', err);
+      });
+
+    this._ensureSanctumGuardianEntry();
+  }
+
+  _ensureSanctumGuardianEntry() {
+    if (this.sanctumBossEntry) return this.sanctumBossEntry;
+    const group = new THREE.Group();
+    group.position.set(0, 0, -25);
+    const visual = new THREE.Group();
+
+    // Instant crystalline titan placeholder until starlight_crystal_guardian.glb finishes loading
+    const fallbackMat = new THREE.MeshStandardMaterial({
+      color: '#a855f7',
+      emissive: '#38bdf8',
+      emissiveIntensity: 0.65,
+      metalness: 0.45,
+      roughness: 0.18
+    });
+    const torso = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 1), fallbackMat);
+    torso.position.y = 1.85;
+    visual.add(torso);
+
+    const label = createWorldBannerSprite(
+      '💎 Starlight Crystal Guardian (36/36 HP)',
+      'JUMP Over Cyan Shockwaves! Ray Gun / Wand / Blade / Stomp!',
+      '#22d3ee'
+    );
+    label.position.set(0, 3.85, 0);
+    group.add(visual, label);
+    this.sanctumEntitiesGroup.add(group);
+
+    const entry = {
+      group,
+      visual,
+      label,
+      data: null,
+      mixer: null,
+      actions: new Map(),
+      activeClipName: '',
+      lastHpSig: '',
+      targetPos: new THREE.Vector3(0, 0, -25),
+      lastStompAt: 0,
+      wasAlive: true
+    };
+    this.sanctumBossEntry = entry;
+
+    const loader = new GLTFLoader();
+    loader.load(
+      '/ella-world/models/starlight_crystal_guardian.glb',
+      (gltf) => {
+        visual.clear();
+        const rigScene = gltf.scene;
+        rigScene.traverse((sub) => {
+          if (sub.isMesh) {
+            sub.castShadow = true;
+            sub.receiveShadow = true;
+            sub.frustumCulled = false;
+          }
+        });
+        visual.add(rigScene);
+        if (Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(rigScene);
+          entry.mixer = mixer;
+          for (const clip of gltf.animations) {
+            const action = mixer.clipAction(clip);
+            if (clip.name === 'Boss_Defeat') {
+              action.setLoop(THREE.LoopOnce, 1);
+              action.clampWhenFinished = true;
+            }
+            entry.actions.set(clip.name, action);
+          }
+          const wantClip = entry.data?.animClip || (entry.data?.active === false ? 'Boss_Defeat' : 'Boss_Idle');
+          this._playSanctumGuardianClip(wantClip);
+        }
+      },
+      undefined,
+      (err) => {
+        console.warn('[EllaWorld] Could not load starlight_crystal_guardian.glb:', err);
+      }
+    );
+
+    return entry;
+  }
+
+  _playSanctumGuardianClip(clipName) {
+    const entry = this.sanctumBossEntry;
+    if (!entry || !entry.mixer || entry.actions.size === 0) return;
+    const targetName = entry.actions.has(clipName)
+      ? clipName
+      : entry.actions.has('Boss_Idle')
+        ? 'Boss_Idle'
+        : Array.from(entry.actions.keys())[0];
+    if (!targetName || entry.activeClipName === targetName) return;
+    const nextAction = entry.actions.get(targetName);
+    if (!nextAction) return;
+    if (entry.activeClipName && entry.actions.has(entry.activeClipName)) {
+      entry.actions.get(entry.activeClipName).fadeOut(0.22);
+    }
+    nextAction.reset().fadeIn(0.22).play();
+    entry.activeClipName = targetName;
+  }
+
+  _buildClubhouseEnvironment() {
+    // Instant catch floor so spawning into ZONE_CLUBHOUSE before GLB/JSON resolves is rock-solid
+    this.clubhouseColliders.push({
+      w: 48,
+      h: 2,
+      d: 32,
+      minX: -24,
+      maxX: 24,
+      minZ: -16,
+      maxZ: 16,
+      topY: 0,
+      bottomY: -2,
+      type: 'ground'
+    });
+
+    // Warm Cocoa Lounge + Detective HQ + Neon Retro Arcade Hall lighting
+    const clubLights = [
+      { x: 0, y: 4.1, z: -0.5, hex: '#fde68a', intensity: 2.35, dist: 22 },
+      { x: -12.0, y: 3.9, z: 0, hex: '#bae6fd', intensity: 2.15, dist: 18 },
+      { x: 12.0, y: 3.9, z: 0, hex: '#f472b6', intensity: 2.4, dist: 20 },
+      { x: 12.0, y: 2.6, z: -3.2, hex: '#38bdf8', intensity: 1.6, dist: 12 }
+    ];
+    for (const cl of clubLights) {
+      const pt = new THREE.PointLight(cl.hex, cl.intensity, cl.dist, 1.4);
+      pt.position.set(cl.x, cl.y, cl.z);
+      this.clubhouseGroup.add(pt);
+    }
+
+    // Return Stargate in South Cocoa Lounge Entrance (0, 0, 4.6)
+    this.clubhouseReturnPortalGroup = this._createPortalArch(
+      {
+        x: this.clubhouseReturnPortalPos.x,
+        y: this.clubhouseReturnPortalPos.y,
+        z: this.clubhouseReturnPortalPos.z,
+        title: '🌟 RETURN — STARLIGHT PLAZA',
+        subtitle: 'Step In or Press E • Back to Outdoor Plaza',
+        primaryHex: '#f472b6',
+        secondaryHex: '#38bdf8'
+      },
+      this.clubhouseGroup
+    );
+
+    // Floating 3D Wayfinding Banners for the 3 Clubhouse Wings
+    const wingSigns = [
+      { x: 0, y: 3.55, z: -4.6, title: '☕ STARLIGHT COCOA LOUNGE', sub: 'Press E on Sofas to Sit & Hang Out!', hex: '#fbbf24' },
+      { x: -12.2, y: 3.45, z: -3.4, title: "🕵️‍♀️ ELLA'S FORENSICS HQ", sub: 'Case Board, Lab Desk & Detective Chair!', hex: '#38bdf8' },
+      { x: 12.0, y: 3.45, z: 0.0, title: '🕹️ RETRO NEURAL-PIXEL ARCADE', sub: 'Walk Up & Press E or Click Any Cabinet to Play!', hex: '#f472b6' }
+    ];
+    for (const ws of wingSigns) {
+      const sp = createWorldBannerSprite(ws.title, ws.sub, ws.hex);
+      sp.position.set(ws.x, ws.y, ws.z);
+      this.clubhouseGroup.add(sp);
+    }
+
+    const screenGamesByNode = new Map([
+      ['Arcade_Screen_0', 'wizard_cat_spell'],
+      ['Arcade_Screen_1', 'emerald_dragon_flap'],
+      ['Arcade_Screen_2', 'crystal_guardian_smash'],
+      ['Arcade_Screen_3', 'cyber_helmet_spin'],
+      ['Arcade_Screen_4', 'starlight_coin_spin'],
+      ['Arcade_Screen_5', 'arcane_potion_bubble']
+    ]);
+
+    fetch('/ella-world/models/starlight_arcade_clubhouse.colliders.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (Array.isArray(data.colliders) && data.colliders.length > 0) {
+          this.clubhouseColliders = data.colliders.map((c) => this._convertStudioColliderEntry(c));
+          if (this.currentZone === 5) {
+            this._rebuildActiveColliders();
+          }
+        }
+        if (Array.isArray(data.arcadeMachines)) {
+          this.clubhouseArcades = data.arcadeMachines.map((m) => {
+            const meta = PIXEL_STICKERS_BY_ID.get(m.gameId) || PIXEL_STICKER_CATALOG[0];
+            return {
+              index: m.index,
+              screenNode: m.screenNode,
+              gameId: meta.id,
+              stickerToken: meta.token,
+              title: meta.arcadeTitle,
+              pos: { x: m.position[0], y: m.position[1], z: m.position[2] },
+              interactPos: { x: m.interactPos[0], y: m.interactPos[1], z: m.interactPos[2] }
+            };
+          });
+        }
+        if (Array.isArray(data.seats)) {
+          this.clubhouseSeats = data.seats.map((s) => ({
+            id: s.id,
+            x: s.position[0],
+            y: s.position[1],
+            z: s.position[2],
+            yawRad: ((Number(s.yawDeg) || 0) * Math.PI) / 180
+          }));
+        }
+      })
+      .catch((err) => {
+        console.warn('[EllaWorld] Could not load starlight_arcade_clubhouse.colliders.json:', err);
+      });
+
+    const texLoader = new THREE.TextureLoader();
+    const loader = new GLTFLoader();
+    loader.load(
+      '/ella-world/models/starlight_arcade_clubhouse.glb',
+      (gltf) => {
+        const scene = gltf.scene;
+        this.clubhouseSceneOccluders = [];
+        this.arcadeScreenBindings = [];
+        scene.traverse((sub) => {
+          if (sub.isMesh) {
+            sub.castShadow = true;
+            sub.receiveShadow = true;
+            const n = sub.name || '';
+            if (n.includes('Wall') || n.includes('Ceiling') || n.includes('Lintel')) {
+              this.clubhouseSceneOccluders.push(sub);
+            }
+            for (const [nodePrefix, gameId] of screenGamesByNode.entries()) {
+              if (n === nodePrefix || n.startsWith(`${nodePrefix}_`)) {
+                const meta = PIXEL_STICKERS_BY_ID.get(gameId) || PIXEL_STICKER_CATALOG[0];
+                const stripTex = texLoader.load(`/ella-world/textures/retro_gifs/${meta.id}_strip.png`);
+                stripTex.colorSpace = THREE.SRGBColorSpace;
+                stripTex.magFilter = THREE.NearestFilter;
+                stripTex.minFilter = THREE.NearestFilter;
+                stripTex.generateMipmaps = false;
+                stripTex.wrapS = THREE.RepeatWrapping;
+                stripTex.wrapT = THREE.ClampToEdgeWrapping;
+                stripTex.repeat.set(1 / meta.frames, 1);
+                stripTex.offset.set(0, 0);
+                sub.material = new THREE.MeshBasicMaterial({
+                  map: stripTex,
+                  color: '#ffffff',
+                  toneMapped: false
+                });
+                sub.userData.arcadeGameId = meta.id;
+                this.arcadeScreenBindings.push({
+                  mesh: sub,
+                  texture: stripTex,
+                  frames: meta.frames,
+                  phaseOffset: this.arcadeScreenBindings.length
+                });
+                break;
+              }
+            }
+          }
+        });
+        this.clubhouseGroup.add(scene);
+        if (this.currentZone === 5) {
+          this._rebuildActiveColliders();
+        }
+      },
+      undefined,
+      (err) => {
+        console.warn('[EllaWorld] Could not load starlight_arcade_clubhouse.glb:', err);
+      }
+    );
   }
 
   _buildPrisonNodeEntry(node) {
@@ -5955,12 +6734,15 @@ export class BlockyWorld3D {
 
   setZone(zone, spawnCoords = null) {
     const zNum = Number(zone);
-    const nextZone = zNum === 1 ? 1 : zNum === 2 ? 2 : zNum === 3 ? 3 : 0;
+    const nextZone =
+      zNum === 1 ? 1 : zNum === 2 ? 2 : zNum === 3 ? 3 : zNum === 4 ? 4 : zNum === 5 ? 5 : 0;
     this.currentZone = nextZone;
     if (nextZone !== 3) {
       this.arenaDead = false;
     }
     this.lastPortalTriggerAt = performance.now();
+    this.sanctumGroup.visible = nextZone === 4;
+    this.clubhouseGroup.visible = nextZone === 5;
 
     if (nextZone === 1) {
       this.plazaGroup.visible = false;
@@ -5979,6 +6761,48 @@ export class BlockyWorld3D {
       this.sunLight.intensity = 0.82;
       this.fillLight.color.set('#38bdf8');
       this.fillLight.intensity = 0.54;
+      if (this.nearRunway) {
+        this.nearRunway = false;
+        this.onRunwayProximity(false);
+      }
+    } else if (nextZone === 4) {
+      this.plazaGroup.visible = false;
+      this.voxelGroup.visible = false;
+      this.dungeonGroup.visible = false;
+      this.arenaGroup.visible = false;
+      this.prisonGroup.visible = false;
+      this.ghostMesh.visible = false;
+      this.scene.background.set('#09071d');
+      this.scene.fog.color.set('#140d36');
+      this.scene.fog.density = 0.012;
+      this.hemiLight.color.set('#d8b4fe');
+      this.hemiLight.groundColor.set('#1e1b4b');
+      this.hemiLight.intensity = 0.86;
+      this.sunLight.color.set('#e0f2fe');
+      this.sunLight.intensity = 0.78;
+      this.fillLight.color.set('#22d3ee');
+      this.fillLight.intensity = 0.62;
+      if (this.nearRunway) {
+        this.nearRunway = false;
+        this.onRunwayProximity(false);
+      }
+    } else if (nextZone === 5) {
+      this.plazaGroup.visible = false;
+      this.voxelGroup.visible = false;
+      this.dungeonGroup.visible = false;
+      this.arenaGroup.visible = false;
+      this.prisonGroup.visible = false;
+      this.ghostMesh.visible = false;
+      this.scene.background.set('#131129');
+      this.scene.fog.color.set('#1e1b4b');
+      this.scene.fog.density = 0.0085;
+      this.hemiLight.color.set('#fef3c7');
+      this.hemiLight.groundColor.set('#312e81');
+      this.hemiLight.intensity = 0.96;
+      this.sunLight.color.set('#fde68a');
+      this.sunLight.intensity = 0.85;
+      this.fillLight.color.set('#f472b6');
+      this.fillLight.intensity = 0.58;
       if (this.nearRunway) {
         this.nearRunway = false;
         this.onRunwayProximity(false);
@@ -6051,7 +6875,7 @@ export class BlockyWorld3D {
         this.selfAvatar.group.position.set(spawnCoords.x, (spawnCoords.y || 0) + 0.15, spawnCoords.z || 0);
         this.velocity.set(0, 0, 0);
         this.selfAvatar.emote = null;
-        if (nextZone === 1 || nextZone === 2 || nextZone === 3) {
+        if (nextZone >= 1 && nextZone <= 5) {
           this.selfAvatar.group.rotation.y = Math.PI;
           this.cameraYaw = 0;
         }
@@ -6070,71 +6894,91 @@ export class BlockyWorld3D {
     let bodyGroup = new THREE.Group();
     let lidPivot = null;
 
-    if (node.kind === 'wooden_chest' || node.kind === 'golden_chest') {
-      const isGold = node.kind === 'golden_chest';
-      const boxMat = new THREE.MeshStandardMaterial({
-        color: isGold ? '#f59e0b' : isArena ? '#292524' : '#92400e',
-        emissive: isGold ? '#b45309' : isArena ? '#7f1d1d' : '#000000',
-        emissiveIntensity: isGold ? 0.32 : isArena ? 0.25 : 0,
-        metalness: isGold ? 0.68 : 0.28,
-        roughness: isGold ? 0.22 : 0.55
-      });
-      const trimMat = new THREE.MeshStandardMaterial({
-        color: isGold ? '#c084fc' : isArena ? '#f87171' : '#fbbf24',
-        emissive: isGold ? '#9333ea' : isArena ? '#dc2626' : '#d97706',
-        emissiveIntensity: 0.48,
-        metalness: 0.65,
-        roughness: 0.2
-      });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.95), boxMat);
-      base.position.y = 0.36;
-      base.castShadow = true;
-      const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 1.0), trimMat);
-      strapL.position.set(-0.42, 0.36, 0);
-      const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 1.0), trimMat);
-      strapR.position.set(0.42, 0.36, 0);
-      const lockGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), trimMat);
-      lockGem.position.set(0, 0.62, 0.52);
+    let studioUpgraded = false;
 
-      lidPivot = new THREE.Group();
-      lidPivot.position.set(0, 0.72, -0.46);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.34, 0.98), boxMat);
-      lid.position.set(0, 0.17, 0.46);
-      lidPivot.add(lid);
+    if (node.kind === 'wooden_chest' || node.kind === 'golden_chest' || node.kind === 'triumph_chest') {
+      const isGold = node.kind === 'golden_chest' || node.kind === 'triumph_chest';
+      const studioChest = isGold ? cloneStudioRelicNormalized('Prop_Golden_Vault_Chest', 1.48, 0) : null;
+      if (studioChest) {
+        bodyGroup.add(studioChest);
+        studioUpgraded = true;
+      } else {
+        const boxMat = new THREE.MeshStandardMaterial({
+          color: isGold ? '#f59e0b' : isArena ? '#292524' : '#92400e',
+          emissive: isGold ? '#b45309' : isArena ? '#7f1d1d' : '#000000',
+          emissiveIntensity: isGold ? 0.32 : isArena ? 0.25 : 0,
+          metalness: isGold ? 0.68 : 0.28,
+          roughness: isGold ? 0.22 : 0.55
+        });
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: isGold ? '#c084fc' : isArena ? '#f87171' : '#fbbf24',
+          emissive: isGold ? '#9333ea' : isArena ? '#dc2626' : '#d97706',
+          emissiveIntensity: 0.48,
+          metalness: 0.65,
+          roughness: 0.2
+        });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 0.95), boxMat);
+        base.position.y = 0.36;
+        base.castShadow = true;
+        const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 1.0), trimMat);
+        strapL.position.set(-0.42, 0.36, 0);
+        const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 1.0), trimMat);
+        strapR.position.set(0.42, 0.36, 0);
+        const lockGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), trimMat);
+        lockGem.position.set(0, 0.62, 0.52);
 
-      bodyGroup.add(base, strapL, strapR, lockGem, lidPivot);
+        lidPivot = new THREE.Group();
+        lidPivot.position.set(0, 0.72, -0.46);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.34, 0.98), boxMat);
+        lid.position.set(0, 0.17, 0.46);
+        lidPivot.add(lid);
+
+        bodyGroup.add(base, strapL, strapR, lockGem, lidPivot);
+      }
       const label = createWorldBannerSprite(
-        isGold ? '🗝️ Golden Vault' : isArena ? '🔥 Obsidian Chest' : '📦 Supply Chest',
-        'Press E to Open',
-        isGold ? '#fbbf24' : isArena ? '#f87171' : '#38bdf8'
+        node.kind === 'triumph_chest'
+          ? '👑 Royal Triumph Vault'
+          : isGold
+            ? '🗝️ Golden Vault'
+            : isArena
+              ? '🔥 Obsidian Chest'
+              : '📦 Supply Chest',
+        node.kind === 'triumph_chest' ? 'Defeat Guardian & Press E!' : 'Press E to Open',
+        node.kind === 'triumph_chest' ? '#22d3ee' : isGold ? '#fbbf24' : isArena ? '#f87171' : '#38bdf8'
       );
-      label.position.set(0, 1.95, 0);
+      label.position.set(0, 2.05, 0);
       group.add(bodyGroup, label);
     } else {
-      const crystalMat = new THREE.MeshStandardMaterial({
-        color: isArena ? '#f87171' : '#e879f9',
-        emissive: isArena ? '#dc2626' : '#a855f7',
-        emissiveIntensity: 0.72,
-        roughness: 0.16,
-        metalness: 0.32
-      });
-      const subMat = new THREE.MeshStandardMaterial({
-        color: isArena ? '#fb923c' : '#38bdf8',
-        emissive: isArena ? '#ea580c' : '#0284c7',
-        emissiveIntensity: 0.58,
-        roughness: 0.18,
-        metalness: 0.28
-      });
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.75, 6), crystalMat);
-      c1.position.set(0, 0.88, 0);
-      c1.rotation.z = 0.08;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.2, 6), subMat);
-      c2.position.set(-0.42, 0.58, 0.2);
-      c2.rotation.z = 0.32;
-      const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.1, 6), crystalMat);
-      c3.position.set(0.4, 0.52, -0.18);
-      c3.rotation.z = -0.3;
-      bodyGroup.add(c1, c2, c3);
+      const studioVein = !isArena ? cloneStudioRelicNormalized('Prop_Crystal_Cavern_Vein', 1.95, 0) : null;
+      if (studioVein) {
+        bodyGroup.add(studioVein);
+        studioUpgraded = true;
+      } else {
+        const crystalMat = new THREE.MeshStandardMaterial({
+          color: isArena ? '#f87171' : '#e879f9',
+          emissive: isArena ? '#dc2626' : '#a855f7',
+          emissiveIntensity: 0.72,
+          roughness: 0.16,
+          metalness: 0.32
+        });
+        const subMat = new THREE.MeshStandardMaterial({
+          color: isArena ? '#fb923c' : '#38bdf8',
+          emissive: isArena ? '#ea580c' : '#0284c7',
+          emissiveIntensity: 0.58,
+          roughness: 0.18,
+          metalness: 0.28
+        });
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.75, 6), crystalMat);
+        c1.position.set(0, 0.88, 0);
+        c1.rotation.z = 0.08;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.2, 6), subMat);
+        c2.position.set(-0.42, 0.58, 0.2);
+        c2.rotation.z = 0.32;
+        const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.1, 6), crystalMat);
+        c3.position.set(0.4, 0.52, -0.18);
+        c3.rotation.z = -0.3;
+        bodyGroup.add(c1, c2, c3);
+      }
 
       const label = createWorldBannerSprite(
         `✨ ${node.label}`,
@@ -6146,7 +6990,7 @@ export class BlockyWorld3D {
     }
 
     targetEntitiesGroup.add(group);
-    return { id: node.id, data: node, group, bodyGroup, lidPivot };
+    return { id: node.id, data: node, group, bodyGroup, lidPivot, studioUpgraded };
   }
 
   _mobBannerConfig(mob) {
@@ -6357,11 +7201,24 @@ export class BlockyWorld3D {
       roughness: 0.15
     });
 
-    const mesh = drop.itemId
-      ? new THREE.Mesh(new THREE.OctahedronGeometry(isLegendary ? 0.46 : 0.36, isLegendary ? 1 : 0), orbMat)
-      : new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 18), orbMat);
-    if (!drop.itemId) {
-      mesh.rotation.z = Math.PI / 2;
+    const studioDrop =
+      !drop.itemId
+        ? cloneStudioRelicNormalized('Item_Starlight_Coin', 0.62, -0.31)
+        : drop.itemId === 'speed_potion' || drop.itemId === 'jump_potion' || drop.itemId === 'starlight_potion'
+          ? cloneStudioRelicNormalized('Item_Swiftness_Potion', 0.68, -0.34, hex)
+          : drop.itemId === 'cosmetic_hat_obsidian_crown' || drop.itemId === 'crown_relic'
+            ? cloneStudioRelicNormalized('Relic_Obsidian_Crown', 0.68, -0.34)
+            : null;
+    let mesh;
+    if (studioDrop) {
+      mesh = studioDrop;
+    } else {
+      mesh = drop.itemId
+        ? new THREE.Mesh(new THREE.OctahedronGeometry(isLegendary ? 0.46 : 0.36, isLegendary ? 1 : 0), orbMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 18), orbMat);
+      if (!drop.itemId) {
+        mesh.rotation.z = Math.PI / 2;
+      }
     }
     mesh.position.y = 0.55;
 
@@ -6614,6 +7471,128 @@ export class BlockyWorld3D {
       if (!nextSwIds.has(swId)) {
         this.arenaEntitiesGroup.remove(swMesh);
         this.bossShockwavesMap.delete(swId);
+      }
+    }
+  }
+
+  syncSanctumSnapshot(sanctum) {
+    if (!sanctum) return;
+    if (Array.isArray(sanctum.portalPos) && sanctum.portalPos.length === 3) {
+      this.plazaSanctumPortalPos = {
+        x: sanctum.portalPos[0],
+        y: sanctum.portalPos[1],
+        z: sanctum.portalPos[2]
+      };
+    }
+    if (Array.isArray(sanctum.returnPortalPos) && sanctum.returnPortalPos.length === 3) {
+      this.sanctumReturnPortalPos = {
+        x: sanctum.returnPortalPos[0],
+        y: sanctum.returnPortalPos[1],
+        z: sanctum.returnPortalPos[2]
+      };
+    }
+
+    for (const node of sanctum.nodes || []) {
+      let entry = this.sanctumNodesMap.get(node.id);
+      if (!entry) {
+        entry = this._buildDungeonNodeEntry(node, this.sanctumEntitiesGroup, false);
+        this.sanctumNodesMap.set(node.id, entry);
+      }
+      entry.data = node;
+      entry.group.position.set(node.x, node.y, node.z);
+      if (entry.lidPivot) {
+        entry.lidPivot.rotation.x = node.available ? 0 : -0.92;
+        entry.bodyGroup.scale.setScalar(node.available ? 1.0 : 0.92);
+      } else {
+        entry.bodyGroup.scale.setScalar(node.available ? 1.0 : 0.38);
+      }
+    }
+
+    if (sanctum.boss !== undefined) {
+      this.syncSanctumBoss(sanctum.boss);
+    }
+
+    const nextDropIds = new Set();
+    for (const drop of sanctum.drops || []) {
+      nextDropIds.add(drop.id);
+      if (!this.sanctumDropsMap.has(drop.id)) {
+        this.sanctumDropsMap.set(drop.id, this._buildDungeonDropEntry(drop, this.sanctumEntitiesGroup));
+      } else {
+        this.sanctumDropsMap.get(drop.id).data = drop;
+      }
+    }
+    for (const [dropId, entry] of this.sanctumDropsMap.entries()) {
+      if (!nextDropIds.has(dropId)) {
+        this.sanctumEntitiesGroup.remove(entry.group);
+        this.sanctumDropsMap.delete(dropId);
+      }
+    }
+  }
+
+  syncSanctumBoss(boss) {
+    const entry = this._ensureSanctumGuardianEntry();
+    entry.data = boss || null;
+    const isAlive = Boolean(boss && boss.active && boss.hp > 0);
+    entry.group.visible = Boolean(boss);
+
+    if (boss) {
+      if (!entry.wasAlive && isAlive) {
+        entry.group.position.set(boss.x || 0, boss.y || 0, boss.z || -25);
+      }
+      entry.targetPos.set(boss.x || 0, boss.y || 0, boss.z || -25);
+      entry.group.rotation.y = boss.ry || 0;
+      const desiredClip = isAlive ? boss.animClip || 'Boss_Idle' : 'Boss_Defeat';
+      this._playSanctumGuardianClip(desiredClip);
+
+      const hpSig = isAlive ? `${boss.hp}/${boss.maxHp}` : 'DEFEATED';
+      if (hpSig !== entry.lastHpSig) {
+        entry.lastHpSig = hpSig;
+        entry.group.remove(entry.label);
+        entry.label = isAlive
+          ? createWorldBannerSprite(
+              `💎 ${boss.name || 'Starlight Crystal Guardian'} (${hpSig} HP)`,
+              'JUMP Over Cyan Shockwaves! Ray Gun / Wand / Blade / Stomp!',
+              '#22d3ee'
+            )
+          : createWorldBannerSprite(
+              '👑 GUARDIAN DEFEATED — TRIUMPH VAULT OPEN!',
+              'Head North Up the Stairs to Claim Your Sanctum Vault!',
+              '#fbbf24'
+            );
+        entry.label.position.set(0, 3.85, 0);
+        entry.group.add(entry.label);
+      }
+    }
+    entry.wasAlive = isAlive;
+
+    const nextSwIds = new Set();
+    for (const sw of boss?.shockwaves || []) {
+      nextSwIds.add(sw.id);
+      let swMesh = this.sanctumShockwavesMap.get(sw.id);
+      if (!swMesh) {
+        const ringGeo = new THREE.RingGeometry(0.86, 1.02, 48);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: '#22d3ee',
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        swMesh = new THREE.Mesh(ringGeo, ringMat);
+        this.sanctumEntitiesGroup.add(swMesh);
+        this.sanctumShockwavesMap.set(sw.id, swMesh);
+      }
+      const r = Math.max(0.6, Number(sw.radius) || 1.0);
+      const maxR = Math.max(2.0, Number(sw.maxRadius) || 16.5);
+      swMesh.position.set(sw.x || 0, 0.16, sw.z || -25);
+      swMesh.scale.set(r, 1, r);
+      swMesh.material.opacity = Math.max(0.18, 0.92 * (1 - r / (maxR * 1.08)));
+    }
+    for (const [swId, swMesh] of this.sanctumShockwavesMap.entries()) {
+      if (!nextSwIds.has(swId)) {
+        this.sanctumEntitiesGroup.remove(swMesh);
+        this.sanctumShockwavesMap.delete(swId);
       }
     }
   }
@@ -7003,6 +7982,24 @@ export class BlockyWorld3D {
         this.onRequestZonePortal(3);
         return;
       }
+      const dSanctumPortal = Math.hypot(
+        pos.x - this.plazaSanctumPortalPos.x,
+        pos.z - this.plazaSanctumPortalPos.z
+      );
+      if (dSanctumPortal < 4.2) {
+        this.lastPortalTriggerAt = performance.now();
+        this.onRequestZonePortal(4);
+        return;
+      }
+      const dClubhousePortal = Math.hypot(
+        pos.x - this.plazaClubhousePortalPos.x,
+        pos.z - this.plazaClubhousePortalPos.z
+      );
+      if (dClubhousePortal < 4.2) {
+        this.lastPortalTriggerAt = performance.now();
+        this.onRequestZonePortal(5);
+        return;
+      }
 
       // 8. Equipped Right-Hand Ray Gun or Starlight Wand Sparkle Beam in Plaza
       const acc = this.selfAvatar.user?.avatar?.accessory;
@@ -7048,10 +8045,107 @@ export class BlockyWorld3D {
       return;
     }
 
+    if (this.currentZone === 5) {
+      const dClubReturn = Math.hypot(
+        pos.x - this.clubhouseReturnPortalPos.x,
+        pos.z - this.clubhouseReturnPortalPos.z
+      );
+      if (dClubReturn < 3.6) {
+        this.lastPortalTriggerAt = performance.now();
+        this.onRequestZonePortal(0);
+        return;
+      }
+
+      // Play nearest Retro Pixel Arcade Cabinet
+      let bestCab = null;
+      let bestCabDist = 2.85;
+      for (const cab of this.clubhouseArcades) {
+        const dInt = Math.hypot(pos.x - cab.interactPos.x, pos.z - cab.interactPos.z);
+        const dCab = Math.hypot(pos.x - cab.pos.x, pos.z - cab.pos.z);
+        const d = Math.min(dInt, dCab - 0.35);
+        if (d < bestCabDist) {
+          bestCabDist = d;
+          bestCab = cab;
+        }
+      }
+      if (bestCab) {
+        this.selfAvatar.group.rotation.y = Math.atan2(bestCab.pos.x - pos.x, bestCab.pos.z - pos.z);
+        this.selfAvatar.emote = null;
+        this._emitMoveNow();
+        this.spawnSparkleBurst(new THREE.Vector3(bestCab.pos.x, 1.35, bestCab.pos.z), '#f472b6');
+        this.onPlayArcadeCabinet(bestCab);
+        return;
+      }
+
+      // Sit on Clubhouse Lounge Sofas or Ella's Forensics Swivel Chair
+      let bestSeat = null;
+      let bestSeatDist = 2.45;
+      for (const seat of this.clubhouseSeats) {
+        const d = Math.hypot(pos.x - seat.x, pos.z - seat.z);
+        if (d < bestSeatDist) {
+          bestSeatDist = d;
+          bestSeat = seat;
+        }
+      }
+      if (bestSeat) {
+        if (this.selfAvatar.emote === 'sit') {
+          this.selfAvatar.emote = null;
+        } else {
+          this.selfAvatar.group.position.set(bestSeat.x, 0.32, bestSeat.z);
+          this.selfAvatar.group.rotation.y = bestSeat.yawRad;
+          this.velocity.set(0, 0, 0);
+          this.isGrounded = true;
+          this.selfAvatar.anim = 'idle';
+          this.selfAvatar.emote = 'sit';
+        }
+        this._emitMoveNow();
+        return;
+      }
+
+      const clubAcc = this.selfAvatar.user?.avatar?.accessory;
+      if (
+        (clubAcc === 'ray_gun' || clubAcc === 'starlight_wand') &&
+        performance.now() - this.lastLocalBeamAt > 210
+      ) {
+        const ry = this.selfAvatar.group.rotation.y;
+        const fromArr = [pos.x + Math.sin(ry) * 0.55, pos.y + 1.05, pos.z + Math.cos(ry) * 0.55];
+        const toArr = [pos.x + Math.sin(ry) * 9.0, pos.y + 1.12, pos.z + Math.cos(ry) * 9.0];
+        this.lastLocalBeamAt = performance.now();
+        const style = clubAcc === 'starlight_wand' ? 'star_bolt' : null;
+        this.spawnRayGunBeam(fromArr, toArr, false, style);
+        this.onFireRayGun(toArr, style);
+      }
+      return;
+    }
+
+    if (
+      this.currentZone === 1 &&
+      Math.hypot(pos.x - this.dungeonToSanctumPortalPos.x, pos.z - this.dungeonToSanctumPortalPos.z) < 4.0 &&
+      Math.abs(pos.y - this.dungeonToSanctumPortalPos.y) < 2.6
+    ) {
+      this.lastPortalTriggerAt = performance.now();
+      this.onRequestZonePortal(4);
+      return;
+    }
+
     const activeReturnPos =
-      this.currentZone === 3 ? this.arenaReturnPortalPos : this.dungeonReturnPortalPos;
-    const activeMobsMap = this.currentZone === 3 ? this.arenaMobsMap : this.dungeonMobsMap;
-    const activeNodesMap = this.currentZone === 3 ? this.arenaNodesMap : this.dungeonNodesMap;
+      this.currentZone === 4
+        ? this.sanctumReturnPortalPos
+        : this.currentZone === 3
+          ? this.arenaReturnPortalPos
+          : this.dungeonReturnPortalPos;
+    const activeMobsMap =
+      this.currentZone === 4
+        ? new Map()
+        : this.currentZone === 3
+          ? this.arenaMobsMap
+          : this.dungeonMobsMap;
+    const activeNodesMap =
+      this.currentZone === 4
+        ? this.sanctumNodesMap
+        : this.currentZone === 3
+          ? this.arenaNodesMap
+          : this.dungeonNodesMap;
 
     const dReturn = Math.hypot(pos.x - activeReturnPos.x, pos.z - activeReturnPos.z);
     if (dReturn < 4.0) {
@@ -7066,6 +8160,31 @@ export class BlockyWorld3D {
     const hasBlade = acc === 'crystal_blade';
     const maxWeaponRange = hasWand ? 16.2 : hasRayGun ? 14.2 : hasBlade ? 6.2 : 5.6;
     const beamStyle = hasWand ? 'star_bolt' : hasBlade ? 'crystal_slash' : null;
+
+    // In Starlight Sanctum (`ZONE_SANCTUM = 4`), check live Co-Op Starlight Crystal Guardian Boss!
+    if (
+      this.currentZone === 4 &&
+      this.sanctumBossEntry?.data?.active &&
+      this.sanctumBossEntry.data.hp > 0
+    ) {
+      const bPos = this.sanctumBossEntry.group.position;
+      const dBoss = pos.distanceTo(bPos);
+      if (dBoss < maxWeaponRange + 2.5) {
+        const ry = Math.atan2(bPos.x - pos.x, bPos.z - pos.z);
+        this.selfAvatar.group.rotation.y = ry;
+        if (hasRayGun || hasWand || hasBlade) {
+          const fromArr = [pos.x + Math.sin(ry) * 0.55, pos.y + 1.05, pos.z + Math.cos(ry) * 0.55];
+          const toArr = [bPos.x, bPos.y + 1.75, bPos.z];
+          this.lastLocalBeamAt = performance.now();
+          this.spawnRayGunBeam(fromArr, toArr, true, beamStyle);
+        }
+        this.onAttackMob(
+          'crystal_guardian',
+          hasRayGun ? 'raygun' : hasWand ? 'wand' : hasBlade ? 'blade' : 'blast'
+        );
+        return;
+      }
+    }
 
     // In Shadow Rift Arena, check live Co-Op Obsidian Rift Dragon Boss first!
     if (
@@ -7316,7 +8435,7 @@ export class BlockyWorld3D {
       this.isDraggingCamera = false;
 
       if (wasClick && !this.salonMirrorMode) {
-        if (this.currentZone === 1 || this.currentZone === 2 || this.currentZone === 3) {
+        if (this.currentZone >= 1 && this.currentZone <= 5) {
           this.triggerAction();
         } else if (this.buildMode) {
           if (e.button === 2 || this.buildTool === 'remove') {
@@ -7415,6 +8534,36 @@ export class BlockyWorld3D {
               if (dArena <= 6.5 && performance.now() - this.lastPortalTriggerAt > 1200) {
                 this.lastPortalTriggerAt = performance.now();
                 this.onRequestZonePortal(3);
+                return;
+              }
+            }
+          }
+
+          if (this.plazaSanctumPortalGroup) {
+            const sanctumHits = this.raycaster.intersectObject(this.plazaSanctumPortalGroup, true);
+            if (sanctumHits.length > 0 && sanctumHits[0].distance <= 14.0) {
+              const dSanctum = Math.hypot(
+                p.x - this.plazaSanctumPortalPos.x,
+                p.z - this.plazaSanctumPortalPos.z
+              );
+              if (dSanctum <= 6.5 && performance.now() - this.lastPortalTriggerAt > 1200) {
+                this.lastPortalTriggerAt = performance.now();
+                this.onRequestZonePortal(4);
+                return;
+              }
+            }
+          }
+
+          if (this.plazaClubhousePortalGroup) {
+            const clubHits = this.raycaster.intersectObject(this.plazaClubhousePortalGroup, true);
+            if (clubHits.length > 0 && clubHits[0].distance <= 14.0) {
+              const dClub = Math.hypot(
+                p.x - this.plazaClubhousePortalPos.x,
+                p.z - this.plazaClubhousePortalPos.z
+              );
+              if (dClub <= 6.5 && performance.now() - this.lastPortalTriggerAt > 1200) {
+                this.lastPortalTriggerAt = performance.now();
+                this.onRequestZonePortal(5);
                 return;
               }
             }
@@ -7877,7 +9026,7 @@ export class BlockyWorld3D {
         this.runwaySpotlightGroup.visible = false;
       }
     } else {
-      // Animate Crystal Cavern & Shadow Rift Arena mobs, Boss Dragon, molten lava, and spinning loot orbs
+      // Animate Crystal Cavern, Shadow Rift Arena, Starlight Sanctum Boss, & Arcade Clubhouse
       if (this.currentZone === 3) {
         const lavaPulse = 1.2 + Math.sin(tSec * 3.4) * 0.28;
         for (const lm of this.arenaLavaMeshes) {
@@ -7892,9 +9041,43 @@ export class BlockyWorld3D {
           if (bd.rightWing) bd.rightWing.rotation.z = -flap;
           bd.visual.position.y = 0.28 + Math.sin(tSec * 3.2) * 0.22;
         }
+      } else if (this.currentZone === 4 && this.sanctumBossEntry) {
+        const sb = this.sanctumBossEntry;
+        if (sb.data) {
+          sb.group.position.lerp(sb.targetPos, Math.min(1, dt * 7.5));
+          sb.group.rotation.y = sb.data.ry || 0;
+        }
+        if (sb.mixer) {
+          sb.mixer.update(dt);
+        } else if (sb.data?.active) {
+          sb.visual.position.y = 0.12 + Math.sin(tSec * 3.0) * 0.14;
+        }
+      } else if (this.currentZone === 5 && this.arcadeScreenBindings.length > 0) {
+        if (!isPixelMotionPausedOrReduced()) {
+          const step = Math.floor(tSec * 8);
+          if (step !== this._lastArcadeFrameStep) {
+            this._lastArcadeFrameStep = step;
+            for (const bind of this.arcadeScreenBindings) {
+              const frameIdx = (step + bind.phaseOffset) % bind.frames;
+              bind.texture.offset.x = frameIdx / bind.frames;
+            }
+          }
+        }
       }
-      const activeMobs = this.currentZone === 3 ? this.arenaMobsMap : this.dungeonMobsMap;
-      const activeDrops = this.currentZone === 3 ? this.arenaDropsMap : this.dungeonDropsMap;
+      const activeMobs =
+        this.currentZone === 4 || this.currentZone === 5
+          ? new Map()
+          : this.currentZone === 3
+            ? this.arenaMobsMap
+            : this.dungeonMobsMap;
+      const activeDrops =
+        this.currentZone === 4
+          ? this.sanctumDropsMap
+          : this.currentZone === 5
+            ? new Map()
+            : this.currentZone === 3
+              ? this.arenaDropsMap
+              : this.dungeonDropsMap;
       for (const entry of activeMobs.values()) {
         if (!entry.data.alive) continue;
         entry.group.position.lerp(entry.targetPos, Math.min(1, dt * 8.5));
@@ -8333,6 +9516,14 @@ export class BlockyWorld3D {
           pos.y = -3.0;
           this.velocity.set(0, 0, 0);
           this._emitMoveNow();
+        } else if (this.currentZone === 4) {
+          pos.set(0, 0.4, 2.5);
+          this.velocity.set(0, 0, 0);
+          this._emitMoveNow();
+        } else if (this.currentZone === 5) {
+          pos.set(0, 0.4, 2.4);
+          this.velocity.set(0, 0, 0);
+          this._emitMoveNow();
         } else if (this.currentZone === 2) {
           pos.set(0, 0.6, 3.5);
           this.velocity.set(0, 0, 0);
@@ -8361,6 +9552,14 @@ export class BlockyWorld3D {
           pos.x - this.plazaArenaPortalPos.x,
           pos.z - this.plazaArenaPortalPos.z
         );
+        const dSanctumPortal = Math.hypot(
+          pos.x - this.plazaSanctumPortalPos.x,
+          pos.z - this.plazaSanctumPortalPos.z
+        );
+        const dClubhousePortal = Math.hypot(
+          pos.x - this.plazaClubhousePortalPos.x,
+          pos.z - this.plazaClubhousePortalPos.z
+        );
         const dCraft = Math.hypot(pos.x - this.craftingBenchPos.x, pos.z - this.craftingBenchPos.z);
         const nearMb = this._findNearestMailbox(4.1);
 
@@ -8374,10 +9573,28 @@ export class BlockyWorld3D {
         ) {
           this.lastPortalTriggerAt = now;
           this.onRequestZonePortal(3);
+        } else if (
+          dSanctumPortal < 2.65 &&
+          Math.abs(pos.y - this.plazaSanctumPortalPos.y) < 3.5 &&
+          now - this.lastPortalTriggerAt > 2600
+        ) {
+          this.lastPortalTriggerAt = now;
+          this.onRequestZonePortal(4);
+        } else if (
+          dClubhousePortal < 2.65 &&
+          Math.abs(pos.y - this.plazaClubhousePortalPos.y) < 3.5 &&
+          now - this.lastPortalTriggerAt > 2600
+        ) {
+          this.lastPortalTriggerAt = now;
+          this.onRequestZonePortal(5);
         } else if (dPortal < 5.5) {
           nextHint = '🌀 Step In or Press E — Enter Crystal Cavern Dungeon!';
         } else if (dArenaPortal < 5.5) {
           nextHint = '⚔️ Step In or Press E — Enter Shadow Rift Mortal Arena (Watch HP & Lava!)';
+        } else if (dSanctumPortal < 5.5) {
+          nextHint = '💎 Step In or Press E — Enter 5-Room Starlight Sanctum Raid Boss Hall!';
+        } else if (dClubhousePortal < 5.5) {
+          nextHint = '🕹️ Step In or Press E — Enter Cozy Starlight Arcade & Forensics Clubhouse!';
         } else if (nearMb) {
           const pl = nearMb.data || {};
           if (!pl.ownerUsername) {
@@ -8453,12 +9670,61 @@ export class BlockyWorld3D {
         }
       } else if (this.currentZone === 3 && this.arenaDead) {
         nextHint = '💀 You fell in the Shadow Rift! Click ⚡ Respawn at Sanctuary (or press Enter)!';
+      } else if (this.currentZone === 5) {
+        const dClubReturn = Math.hypot(
+          pos.x - this.clubhouseReturnPortalPos.x,
+          pos.z - this.clubhouseReturnPortalPos.z
+        );
+        if (dClubReturn < 2.15 && now - this.lastPortalTriggerAt > 2600) {
+          this.lastPortalTriggerAt = now;
+          this.onRequestZonePortal(0);
+        } else if (dClubReturn < 4.5) {
+          nextHint = '🌟 Step In or Press E — Return to Starlight Plaza';
+        }
+        if (!nextHint) {
+          for (const cab of this.clubhouseArcades) {
+            if (Math.hypot(pos.x - cab.interactPos.x, pos.z - cab.interactPos.z) < 2.6) {
+              nextHint = `🕹️ Press E or Click — Play ${cab.title} (Pixel Arcade)!`;
+              break;
+            }
+          }
+        }
+        if (!nextHint) {
+          for (const seat of this.clubhouseSeats) {
+            if (Math.hypot(pos.x - seat.x, pos.z - seat.z) < 2.35) {
+              nextHint =
+                seat.id === 'Forensics_SwivelChair'
+                  ? "🕵️‍♀️ Press E or Click — Sit at Ella's Forensics Detective Desk!"
+                  : '🛋️ Press E or Click — Sit & Chill on Cocoa Lounge Sofa!';
+              break;
+            }
+          }
+        }
       } else {
         const returnPos =
-          this.currentZone === 3 ? this.arenaReturnPortalPos : this.dungeonReturnPortalPos;
-        const activeMobsMap = this.currentZone === 3 ? this.arenaMobsMap : this.dungeonMobsMap;
-        const activeNodesMap = this.currentZone === 3 ? this.arenaNodesMap : this.dungeonNodesMap;
-        const activeDropsMap = this.currentZone === 3 ? this.arenaDropsMap : this.dungeonDropsMap;
+          this.currentZone === 4
+            ? this.sanctumReturnPortalPos
+            : this.currentZone === 3
+              ? this.arenaReturnPortalPos
+              : this.dungeonReturnPortalPos;
+        const activeMobsMap =
+          this.currentZone === 4
+            ? new Map()
+            : this.currentZone === 3
+              ? this.arenaMobsMap
+              : this.dungeonMobsMap;
+        const activeNodesMap =
+          this.currentZone === 4
+            ? this.sanctumNodesMap
+            : this.currentZone === 3
+              ? this.arenaNodesMap
+              : this.dungeonNodesMap;
+        const activeDropsMap =
+          this.currentZone === 4
+            ? this.sanctumDropsMap
+            : this.currentZone === 3
+              ? this.arenaDropsMap
+              : this.dungeonDropsMap;
 
         const dReturn = Math.hypot(pos.x - returnPos.x, pos.z - returnPos.z);
         if (dReturn < 2.25 && now - this.lastPortalTriggerAt > 2600) {
@@ -8466,6 +9732,50 @@ export class BlockyWorld3D {
           this.onRequestZonePortal(0);
         } else if (dReturn < 5.0) {
           nextHint = '🌟 Step In or Press E — Return to Starlight Plaza';
+        }
+
+        // Connecting Royal Sanctum Portal inside Crystal Cavern (Zone 1 -> Zone 4)
+        if (this.currentZone === 1) {
+          const dSanctumGate = Math.hypot(
+            pos.x - this.dungeonToSanctumPortalPos.x,
+            pos.z - this.dungeonToSanctumPortalPos.z
+          );
+          if (
+            dSanctumGate < 2.25 &&
+            Math.abs(pos.y - this.dungeonToSanctumPortalPos.y) < 2.5 &&
+            now - this.lastPortalTriggerAt > 2600
+          ) {
+            this.lastPortalTriggerAt = now;
+            this.onRequestZonePortal(4);
+          } else if (!nextHint && dSanctumGate < 5.0) {
+            nextHint = '💎 Step In or Press E — Enter Starlight Sanctum Raid Boss Hall!';
+          }
+        }
+
+        // Starlight Crystal Guardian Stomp & Boss Hint in Zone 4
+        if (this.currentZone === 4 && this.sanctumBossEntry?.data) {
+          const bData = this.sanctumBossEntry.data;
+          if (bData.active && bData.hp > 0) {
+            const bPos = this.sanctumBossEntry.group.position;
+            const hBoss = Math.hypot(pos.x - bPos.x, pos.z - bPos.z);
+            if (
+              this.velocity.y < -1.0 &&
+              hBoss < 2.75 &&
+              pos.y >= bPos.y + 0.35 &&
+              pos.y <= bPos.y + 4.4 &&
+              now - (this.sanctumBossEntry.lastStompAt || 0) > 320
+            ) {
+              this.sanctumBossEntry.lastStompAt = now;
+              this.velocity.y = 13.4;
+              this.isGrounded = false;
+              this.selfAvatar.anim = 'jump';
+              this.spawnSparkleBurst(bPos, '#22d3ee');
+              this.onAttackMob('crystal_guardian', 'stomp');
+            } else if (!nextHint && hBoss < 16.5) {
+              nextHint =
+                '💎 Press E or Click to Strike Crystal Guardian — JUMP Over Cyan Shockwave Rings!';
+            }
+          }
         }
 
         // Boss Stomp & Boss Altar Hint in Shadow Rift (Zone 3)

@@ -65,6 +65,28 @@ function extractAssetPaths(html) {
     'js/world3d.js',
     'models/ella_dti_wardrobe.glb',
     'models/ella_world_props_loot.glb',
+    'models/ella_studio_relics.glb',
+    'models/crystal_cavern_arena.glb',
+    'models/crystal_cavern_arena.colliders.json',
+    'models/starlight_crystal_guardian.glb',
+    'models/starlight_arcade_clubhouse.glb',
+    'models/starlight_arcade_clubhouse.colliders.json',
+    'textures/retro_gifs/wizard_cat_spell.gif',
+    'textures/retro_gifs/wizard_cat_spell_strip.png',
+    'textures/retro_gifs/emerald_dragon_flap.gif',
+    'textures/retro_gifs/emerald_dragon_flap_strip.png',
+    'textures/retro_gifs/crystal_guardian_smash.gif',
+    'textures/retro_gifs/crystal_guardian_smash_strip.png',
+    'textures/retro_gifs/cyber_helmet_spin.gif',
+    'textures/retro_gifs/cyber_helmet_spin_strip.png',
+    'textures/retro_gifs/obsidian_crown_spin.gif',
+    'textures/retro_gifs/obsidian_crown_spin_strip.png',
+    'textures/retro_gifs/starlight_coin_spin.gif',
+    'textures/retro_gifs/starlight_coin_spin_strip.png',
+    'textures/retro_gifs/arcane_potion_bubble.gif',
+    'textures/retro_gifs/arcane_potion_bubble_strip.png',
+    'textures/retro_gifs/swiftness_potion_glow.gif',
+    'textures/retro_gifs/swiftness_potion_glow_strip.png',
   ]);
   const linkRe = /<link[^>]+href=["']([^"']+\.css[^"']*)["']/gi;
   const scriptRe = /<script[^>]+src=["']([^"']+\.js[^"']*)["']/gi;
@@ -125,6 +147,12 @@ async function main() {
   if (htmlRes.body.includes('id="login-panel-invite" aria-labelledby="login-tab-invite" hidden="until-found"')) {
     throw new Error('Root HTML uses hidden="until-found" on inactive login panels (blocks pointer clicks)');
   }
+  if (!htmlRes.body.includes('id="sanctum-hud-banner"') || !htmlRes.body.includes('id="sanctum-boss-progress"')) {
+    throw new Error('Root HTML is missing #sanctum-hud-banner or semantic <progress id="sanctum-boss-progress">');
+  }
+  if (!htmlRes.body.includes('id="chat-sticker-menu"') || !htmlRes.body.includes('data-pixel-motion-toggle')) {
+    throw new Error('Root HTML is missing #chat-sticker-menu popover or WCAG 2.2.2 [data-pixel-motion-toggle]');
+  }
 
   // 2. Verify all local CSS, JS, and ES module assets return 200 OK
   const extracted = extractAssetPaths(htmlRes.body);
@@ -153,12 +181,29 @@ async function main() {
     }
   }
 
-  // 3. Verify health endpoint
+  // 3. Verify health endpoint & economy catalog (Sanctum Boss + Pixel Stickers)
   const healthRes = await requestUrl(`${BASE_ORIGIN}/api/ella-world/health`);
   report.healthStatus = healthRes.status;
   report.healthBody = JSON.parse(healthRes.body);
   if (healthRes.status !== 200) {
     throw new Error(`/api/ella-world/health returned HTTP ${healthRes.status}`);
+  }
+
+  const catalogRes = await requestUrl(`${BASE_ORIGIN}/api/ella-world/economy/catalog`);
+  report.catalogStatus = catalogRes.status;
+  if (catalogRes.status !== 200) {
+    throw new Error(`/api/ella-world/economy/catalog returned HTTP ${catalogRes.status}`);
+  }
+  const catalogBody = JSON.parse(catalogRes.body);
+  report.sanctumBossId = catalogBody?.sanctum?.boss?.id || null;
+  report.allowedPixelStickersCount = Array.isArray(catalogBody?.allowedPixelStickers)
+    ? catalogBody.allowedPixelStickers.length
+    : 0;
+  if (report.sanctumBossId !== 'crystal_guardian') {
+    throw new Error(`Expected sanctum.boss.id === 'crystal_guardian', got ${report.sanctumBossId}`);
+  }
+  if (report.allowedPixelStickersCount < 8) {
+    throw new Error(`Expected >= 8 allowedPixelStickers, got ${report.allowedPixelStickersCount}`);
   }
 
   // 4. Verify stale/legacy token is rejected with 401 on /api/ella-world/resume

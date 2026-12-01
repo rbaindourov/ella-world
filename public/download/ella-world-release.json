@@ -11,16 +11,16 @@
   "targetSdk": 34,
   "architectures": ["arm64-v8a", "x86_64"],
   "downloadUrl": "/download/ella-world.apk",
-  "apkBytes": 75662724,
-  "sizeBytes": 75662724,
-  "sha256": "2026bdc723b2a15ea28da23bb7dfc99f643258b95285cda5b06731fe523b6c1d",
+  "apkBytes": 79617834,
+  "sizeBytes": 79617834,
+  "sha256": "492523e95f817ee45fe170e9233862885bc299b4318bab15dd8bf426b0469ffd",
   "aabConfigured": true,
   "playStoreBundle": {
     "format": "aab",
     "minSdk": 26,
     "targetSdk": 34,
-    "sizeBytes": 75336229,
-    "sha256": "d34cbd84946c2ef474970f4499a6189a1239796581d636e3d53a42e6a49f8d66"
+    "sizeBytes": 79252975,
+    "sha256": "ad66f59a8941e2e26df1652bc65a4c1e1d6e46cd7e248e03f2a68ee6b5cea510"
   },
-  "builtAt": "2026-11-30T19:54:03Z"
+  "builtAt": "2026-12-01T07:58:43Z"
 }

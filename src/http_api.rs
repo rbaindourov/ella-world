@@ -7,7 +7,8 @@ use crate::economy::{
     CRAFTING_RECIPES, ITEM_CATALOG, MOUNT_CATALOG, PET_CATALOG, PET_EGG_SHOP_PRICE,
 };
 use crate::models::{
-    normalize_chat_mode, now_ms, AvatarAppearance, UserAccount, SAFE_QUICK_CHAT_PHRASES,
+    normalize_chat_mode, now_ms, AvatarAppearance, UserAccount, ALLOWED_PIXEL_STICKERS,
+    SAFE_QUICK_CHAT_PHRASES,
 };
 use crate::playground::{
     AdminInviteActionInput, PlaygroundRegistry, RedeemFamilyInviteInput, RedeemFriendInviteInput,
@@ -402,6 +403,7 @@ async fn build_admin_dashboard(st: &AppState, world: &WorldEngine) -> Value {
         "prisonStrikeThreshold": cfg.prison_strike_threshold,
         "enforceMachineSignatures": cfg.enforce_machine_signatures,
         "safeQuickChatPhrases": SAFE_QUICK_CHAT_PHRASES,
+        "allowedPixelStickers": ALLOWED_PIXEL_STICKERS,
         "blockCount": blocks_count,
         "chatFilterEnabled": cfg.chat_filter_enabled,
         "blockedWords": cfg.blocked_words,
@@ -2283,6 +2285,7 @@ async fn economy_catalog_handler(
 ) -> Json<Value> {
     let w = resolve_optional_world_query(&st, q.world.as_deref()).await;
     let dungeon = w.dungeon.read().await.snapshot();
+    let sanctum = w.sanctum.read().await.snapshot();
     Json(json!({
         "ok": true,
         "itemCatalog": ITEM_CATALOG,
@@ -2291,7 +2294,9 @@ async fn economy_catalog_handler(
         "petEggShopPrice": PET_EGG_SHOP_PRICE,
         "mountCatalog": MOUNT_CATALOG,
         "craftingRecipes": CRAFTING_RECIPES,
+        "allowedPixelStickers": ALLOWED_PIXEL_STICKERS,
         "dungeon": dungeon,
+        "sanctum": sanctum,
     }))
 }
 

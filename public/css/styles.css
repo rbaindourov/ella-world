@@ -4556,3 +4556,288 @@ dialog::backdrop {
   word-break: break-all;
   user-select: all;
 }
+
+/* ============================================================================
+   Starlight Sanctum Raid Boss, Cozy Arcade Clubhouse & Neural-Net Pixel Art
+   (modern-web-guidance: progress, motion, menu)
+   ============================================================================ */
+
+.sanctum-chip {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(34, 211, 238, 0.28));
+  border-color: rgba(34, 211, 238, 0.62);
+  color: #e0f2fe;
+}
+
+.clubhouse-chip {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.32), rgba(56, 189, 248, 0.28));
+  border-color: rgba(244, 114, 182, 0.6);
+  color: #fdf2f8;
+}
+
+.hud-zone-pill.is-sanctum {
+  background: rgba(88, 28, 135, 0.72);
+  border-color: rgba(34, 211, 238, 0.7);
+  color: #a5f3fc;
+}
+
+.hud-zone-pill.is-clubhouse {
+  background: rgba(131, 24, 67, 0.68);
+  border-color: rgba(244, 114, 182, 0.72);
+  color: #fbcfe8;
+}
+
+.sanctum-hud-banner {
+  border-color: rgba(34, 211, 238, 0.58);
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(46, 16, 101, 0.88));
+}
+
+.sanctum-badge {
+  background: linear-gradient(135deg, #7c3aed, #0891b2);
+  color: #ffffff;
+}
+
+.sanctum-vault-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.sanctum-vault-pill.is-unlocked {
+  background: rgba(234, 179, 8, 0.22);
+  border-color: rgba(250, 204, 21, 0.75);
+  color: #fef08a;
+}
+
+.sanctum-boss-label {
+  color: #67e8f9;
+}
+
+/* Separate vendor progress rules per modern-web-guidance: progress */
+.is-sanctum-boss-bar::-webkit-progress-value {
+  background: linear-gradient(90deg, #a855f7, #22d3ee);
+  border-radius: 999px;
+}
+
+.is-sanctum-boss-bar::-moz-progress-bar {
+  background: linear-gradient(90deg, #a855f7, #22d3ee);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-sanctum-boss-bar::-webkit-progress-value {
+    transition: inline-size 180ms ease-out;
+  }
+}
+
+/* Crisp Neural-Net Retro Pixel Art Sprites with WCAG 2.2.2 Pause + Reduced-Motion Static Frame 0 */
+.pixel-art-sprite {
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  background-image: var(--pixel-strip);
+  background-size: calc(var(--pixel-frames, 4) * 100%) 100%;
+  background-position: 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.pixel-motion-paused) .pixel-art-sprite {
+    background-image: var(--pixel-gif);
+    background-size: 100% 100%;
+    background-position: center;
+  }
+}
+
+.pixel-art-inline {
+  width: 24px;
+  height: 24px;
+  vertical-align: -5px;
+  margin-right: 0.25rem;
+}
+
+.pixel-art-card {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background-color: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.pixel-art-chat {
+  width: 54px;
+  height: 54px;
+  vertical-align: middle;
+  margin: 0.15rem 0.35rem;
+  border-radius: 12px;
+  background-color: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.pixel-id-wizard_cat_spell {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/wizard_cat_spell.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/wizard_cat_spell_strip.png');
+  --pixel-frames: 6;
+}
+
+.pixel-id-emerald_dragon_flap {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/emerald_dragon_flap.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/emerald_dragon_flap_strip.png');
+  --pixel-frames: 6;
+}
+
+.pixel-id-crystal_guardian_smash {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/crystal_guardian_smash.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/crystal_guardian_smash_strip.png');
+  --pixel-frames: 6;
+}
+
+.pixel-id-cyber_helmet_spin {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/cyber_helmet_spin.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/cyber_helmet_spin_strip.png');
+  --pixel-frames: 4;
+}
+
+.pixel-id-obsidian_crown_spin {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/obsidian_crown_spin.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/obsidian_crown_spin_strip.png');
+  --pixel-frames: 4;
+}
+
+.pixel-id-starlight_coin_spin {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/starlight_coin_spin.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/starlight_coin_spin_strip.png');
+  --pixel-frames: 4;
+}
+
+.pixel-id-arcane_potion_bubble {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/arcane_potion_bubble.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/arcane_potion_bubble_strip.png');
+  --pixel-frames: 4;
+}
+
+.pixel-id-swiftness_potion_glow {
+  --pixel-gif: url('/ella-world/textures/retro_gifs/swiftness_potion_glow.gif');
+  --pixel-strip: url('/ella-world/textures/retro_gifs/swiftness_potion_glow_strip.png');
+  --pixel-frames: 4;
+}
+
+.backpack-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+/* Chat Pixel Sticker Action Menu & Motion Control Strip (modern-web-guidance: menu) */
+.chat-sticker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem 0.1rem;
+}
+
+.sticker-trigger-btn,
+.pixel-motion-btn {
+  font-size: 0.76rem;
+  padding: 0.28rem 0.62rem;
+}
+
+.sticker-trigger-btn {
+  anchor-name: --chat-sticker-btn;
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.chat-sticker-popover[popover] {
+  margin: 0;
+  padding: 0.55rem;
+  border-radius: 16px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62);
+  inset: auto 1rem 4.8rem auto;
+  max-width: min(332px, calc(100vw - 2rem));
+}
+
+@supports (position-area: block-start) {
+  .chat-sticker-popover[popover] {
+    inset: auto;
+    position-anchor: --chat-sticker-btn;
+    position-area: block-start span-inline-end;
+    margin-block-end: 0.4rem;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-sticker-popover[popover] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+    transition:
+      opacity 130ms ease-out,
+      transform 130ms ease-out,
+      overlay 130ms allow-discrete,
+      display 130ms allow-discrete;
+  }
+
+  .chat-sticker-popover[popover]:popover-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    .chat-sticker-popover[popover]:popover-open {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+}
+
+.chat-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.sticker-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.82);
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sticker-menu-item:hover,
+.sticker-menu-item:focus-visible {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.8);
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
+.chat-sticker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  vertical-align: middle;
+}

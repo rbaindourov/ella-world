@@ -12,7 +12,7 @@ use crate::udp_wire::{
     decode_c2s_state, encode_native_voice_opus, encode_native_welcome, encode_pong,
     unwrap_native_packet, wrap_native_packet, OP_C2S_PING, OP_C2S_STATE, OP_EVENT_ACK,
     OP_EVENT_JSON, OP_HELLO, OP_S2C_PONG, OP_S2C_WORLD_STATE, OP_VOICE_OPUS, ZONE_ARENA,
-    ZONE_DUNGEON, ZONE_PRISON,
+    ZONE_DUNGEON, ZONE_PRISON, ZONE_SANCTUM,
 };
 use crate::world::{BridgedOpusFrame, WorldEngine};
 use bytes::{BufMut, Bytes, BytesMut};
@@ -156,6 +156,11 @@ impl NativeUdpServer {
                     crate::world::UdpWorldEvent::ArenaMobs { .. }
                         | crate::world::UdpWorldEvent::ArenaSync { .. }
                 );
+                let sanctum_only = matches!(
+                    ev,
+                    crate::world::UdpWorldEvent::SanctumBoss { .. }
+                        | crate::world::UdpWorldEvent::SanctumSync { .. }
+                );
                 let prison_only = matches!(ev, crate::world::UdpWorldEvent::PrisonSync { .. });
                 let raygun_zone = match &ev {
                     crate::world::UdpWorldEvent::RayGunBeam { zone, .. } => Some(*zone),
@@ -182,6 +187,9 @@ impl NativeUdpServer {
                         continue;
                     }
                     if arena_only && ev_world.get_peer_zone(&sess.self_id).await != ZONE_ARENA {
+                        continue;
+                    }
+                    if sanctum_only && ev_world.get_peer_zone(&sess.self_id).await != ZONE_SANCTUM {
                         continue;
                     }
                     if prison_only && ev_world.get_peer_zone(&sess.self_id).await != ZONE_PRISON {
