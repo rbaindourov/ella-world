@@ -381,6 +381,19 @@ To keep the local workstation (`darter`) cool and responsive, heavy `cargo` comp
   - Zero-dependency Node.js RS256 Service Account JWT uploader supporting `--dry-run` (validating `.aab` ZIP central directory, `META-INF/*.RSA` release signature, `arm64-v8a/libella_native_net.so`, PNG `IHDR` dimensions, and character limits) and live transactional Play Store edits (`edits` -> `details` -> `listings` -> `images` -> `bundles` -> `tracks` -> `commit`).
   - Full operational runbook documented in [`docs/google_play_launch_kit.md`](google_play_launch_kit.md).
 
+---
+
+## 18. Native Secrets Vault & Winome Browser Credential Sync (`scripts/sync_ella_world_vault.mjs`)
+
+- **Envelope-Encrypted Cluster Vault (`http://vault.local`, `AES-256-GCM` + `HKDF-SHA256`)**:
+  - [`scripts/sync_ella_world_vault.mjs`](../scripts/sync_ella_world_vault.mjs) (`--inspect` / `--sync`) non-destructively collects all live Ella's World credentials from `mail` (`/etc/systemd/system/ella-world.service.d/override.conf`, `/var/lib/ella-world/world_users.json`, `/var/lib/ella-world/playgrounds/play-review/world_users.json`, `/var/lib/ella-world/platform_registry.json`) and `water` (`/home/robert/android-build/ella-world-release.keystore`) without ever printing plaintext secrets to stdout or writing them to git.
+  - **KV v2 Infrastructure Namespaces**:
+    - `ella-world/prod`: Stores `ELLA_SUPERADMIN_PASSWORD`, `ELLA_HMAC_SECRET`, `ELLA_PARENT_ADMIN_PASSWORD`, `PLAY_REVIEW_ADMIN_PASSWORD`, individual `USER_<NAME>_PASSWORD` entries across both `ella` and `play-review` playgrounds, `ACCOUNTS_CATALOG_JSON`, and `INVITES_SNAPSHOT_JSON`.
+    - `ella-world/android-signing`: Stores `com.robertscreations.ellaworld` release keystore alias/passwords alongside a lossless Base64 backup (`KEYSTORE_BASE64`) of `ella-world-release.keystore`.
+  - **Winome Browser Vault Autofill & `/passwords` Search (`winome/<userId>/logins/*` & `sensitive-forms/*`)**:
+    - Batch-upserts origin-scoped website logins for both `https://robertscreations.com` (`:443`) and `https://robertscreations.com:4444` (`:4444`) across all player, sandbox, Parent Master, and Founder Superadmin credentials, plus a structured `secret_field` entry (`ella-world-admin-and-platform-secrets`) and SHA-256 audit-chain verification (`/api/v1/audit/verify`).
+
+
 
 
 
