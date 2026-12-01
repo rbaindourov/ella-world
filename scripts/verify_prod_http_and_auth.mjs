@@ -147,8 +147,8 @@ async function main() {
   if (htmlRes.body.includes('id="login-panel-invite" aria-labelledby="login-tab-invite" hidden="until-found"')) {
     throw new Error('Root HTML uses hidden="until-found" on inactive login panels (blocks pointer clicks)');
   }
-  if (!htmlRes.body.includes('id="sanctum-hud-banner"') || !htmlRes.body.includes('id="sanctum-boss-progress"')) {
-    throw new Error('Root HTML is missing #sanctum-hud-banner or semantic <progress id="sanctum-boss-progress">');
+  if (!htmlRes.body.includes('id="sanctum-hud-banner"') || !htmlRes.body.includes('<progress id="sanctum-boss-bar"')) {
+    throw new Error('Root HTML is missing #sanctum-hud-banner or semantic <progress id="sanctum-boss-bar">');
   }
   if (!htmlRes.body.includes('id="chat-sticker-menu"') || !htmlRes.body.includes('data-pixel-motion-toggle')) {
     throw new Error('Root HTML is missing #chat-sticker-menu popover or WCAG 2.2.2 [data-pixel-motion-toggle]');
